@@ -215,6 +215,28 @@
     });
   }
 
+  function currentWeekDates() {
+    const today = new Date();
+    const dow = (today.getDay() + 6) % 7;
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dow);
+    const out = [];
+    for (let i = 0; i < 7; i++) {
+      out.push(toDateStr(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i)));
+    }
+    return out;
+  }
+
+  function summarizeDay(meals, workouts, targetCalories) {
+    const totals = sumMeals(meals || []);
+    const target = num(targetCalories);
+    return {
+      trained: (workouts || []).length > 0,
+      calories: totals.calories,
+      targetCalories: target,
+      macroHit: target > 0 && totals.calories >= target,
+    };
+  }
+
   function needsBackupReminder(lastBackupDateStr, todayStr, maxDays) {
     if (!lastBackupDateStr) return true;
     const a = new Date(lastBackupDateStr + 'T12:00:00');
@@ -258,6 +280,8 @@
     weeklyBuckets,
     movingAverage,
     needsBackupReminder,
+    currentWeekDates,
+    summarizeDay,
     lastNDates,
   };
 });
