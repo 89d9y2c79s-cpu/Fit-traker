@@ -149,6 +149,24 @@ test('weeklyBuckets aggrega i workouts nella settimana corretta', function () {
   assert.strictEqual(buckets[0].value + buckets[1].value, 0);
 });
 
+test('movingAverage calcola la media mobile ordinata per data', function () {
+  const entries = [
+    { date: '2026-12-18', value: 96 },
+    { date: '2026-12-20', value: 94 },
+    { date: '2026-12-19', value: 95 },
+  ];
+  const avg = U.movingAverage(entries, 2);
+  assert.deepStrictEqual(avg.map(function (e) { return e.date; }), ['2026-12-18', '2026-12-19', '2026-12-20']);
+  assert.strictEqual(avg[0].value, 96);
+  assert.strictEqual(avg[1].value, 95.5);
+  assert.strictEqual(avg[2].value, 94.5);
+});
+
+test('movingAverage con finestra 1 restituisce i valori originali', function () {
+  const entries = [{ date: '2026-12-20', value: 94.26 }];
+  assert.strictEqual(U.movingAverage(entries, 1)[0].value, 94.3);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });

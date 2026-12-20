@@ -2,7 +2,7 @@
   'use strict';
 
   const DB_NAME = 'fit-traker';
-  const DB_VERSION = 2;
+  const DB_VERSION = 3;
   let dbPromise = null;
 
   function openDB() {
@@ -27,6 +27,10 @@
         if (!db.objectStoreNames.contains('exercises')) {
           const exercises = db.createObjectStore('exercises', { keyPath: 'id' });
           exercises.createIndex('name', 'name', { unique: false });
+        }
+        if (!db.objectStoreNames.contains('weights')) {
+          const weights = db.createObjectStore('weights', { keyPath: 'id' });
+          weights.createIndex('date', 'date', { unique: false });
         }
         if (!db.objectStoreNames.contains('settings')) {
           db.createObjectStore('settings', { keyPath: 'key' });
@@ -110,11 +114,12 @@
   }
 
   async function exportAll() {
-    const [meals, foods, workouts, exercises, targets, prefRow] = await Promise.all([
+    const [meals, foods, workouts, exercises, weights, targets, prefRow] = await Promise.all([
       getAll('meals'),
       getAll('foods'),
       getAll('workouts'),
       getAll('exercises'),
+      getAll('weights'),
       getTargets(),
       get('settings', 'dayTypePref'),
     ]);
@@ -126,6 +131,7 @@
       foods: foods,
       workouts: workouts,
       exercises: exercises,
+      weights: weights,
       targets: targets,
       dayTypePref: prefRow ? prefRow.value : 'auto',
     };
@@ -134,12 +140,13 @@
   async function importAll(data, mode) {
     if (!data || data.app !== 'fit-traker') throw new Error('File non valido: non è un export di Fit-traker');
     if (mode === 'replace') {
-      await Promise.all([clearStore('meals'), clearStore('foods'), clearStore('workouts'), clearStore('exercises')]);
+      await Promise.all([clearStore('meals'), clearStore('foods'), clearStore('workouts'), clearStore('exercises'), clearStore('weights')]);
     }
     for (const m of data.meals || []) await put('meals', m);
     for (const f of data.foods || []) await put('foods', f);
     for (const w of data.workouts || []) await put('workouts', w);
     for (const x of data.exercises || []) await put('exercises', x);
+    for (const wt of data.weights || []) await put('weights', wt);
     if (data.targets) {
       await saveTargets(data.targets);
     } else if (data.dailyTarget) {
