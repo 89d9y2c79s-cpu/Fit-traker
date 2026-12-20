@@ -215,6 +215,27 @@
     });
   }
 
+  function workoutStreak(trainedDates, todayStr) {
+    const dates = new Set(trainedDates);
+    const cursor = new Date(todayStr + 'T12:00:00');
+    if (!dates.has(todayStr)) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (dates.has(toDateStr(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function toCsv(headers, rows) {
+    const esc = function (v) {
+      return '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+    };
+    return [headers.map(esc).join(',')]
+      .concat(rows.map(function (r) { return r.map(esc).join(','); }))
+      .join('\r\n');
+  }
+
   function personalBest(sessions) {
     let best = null;
     for (const s of sessions || []) {
@@ -242,6 +263,7 @@
       trained: (workouts || []).length > 0,
       calories: totals.calories,
       protein: totals.protein,
+      carbs: totals.carbs,
       targetCalories: num(t.calories),
       targetProtein: targetProtein,
       macroHit: targetProtein > 0 && totals.protein >= targetProtein,
@@ -294,6 +316,8 @@
     currentWeekDates,
     summarizeDay,
     personalBest,
+    workoutStreak,
+    toCsv,
     lastNDates,
   };
 });

@@ -202,15 +202,18 @@
 
   async function renderOggi() {
     const today = U.todayStr();
-    const [meals, workouts, targets, pref, weightEntriesRaw, backupRow] = await Promise.all([
+    const [meals, workouts, targets, pref, weightEntriesRaw, backupRow, allWorkoutsRaw] = await Promise.all([
       DB.getByIndex('meals', 'date', today),
       DB.getByIndex('workouts', 'date', today),
       loadTargets(),
       loadDayTypePref(),
       DB.getAll('weights'),
       DB.get('settings', 'lastBackupAt'),
+      DB.getAll('workouts'),
     ]);
     const lastBackup = backupRow ? backupRow.value : null;
+    const trainedDates = new Set(allWorkoutsRaw.map(function (w) { return w.date; }));
+    const streak = U.workoutStreak(trainedDates, today);
     const backupReminder = U.needsBackupReminder(lastBackup, today, 7)
       ? '<div class="notice ok row between"><div><strong>Backup consigliato</strong><div class="muted">Esporta una copia dei tuoi dati per non perderli.</div></div>' +
         '<a href="#/impostazioni"><button class="secondary small">Esporta</button></a></div>'
@@ -270,7 +273,7 @@
       weekCells.push({
         date: d, trained: summary.trained, macroHit: summary.macroHit,
         isToday: d === today, calories: summary.calories, target: summary.targetCalories,
-        protein: summary.protein, targetProtein: summary.targetProtein,
+        protein: summary.protein, targetProtein: summary.targetProtein, carbs: summary.carbs,
       });
       for (const w of dayWorkouts) {
         statTrainings += 1;
@@ -283,6 +286,11 @@
     const weekTargetAvg = Math.round(weekCells.reduce(function (s, c) { return s + c.target; }, 0) / 7);
     const weekAvgProtein = U.round1(weekCells.reduce(function (s, c) { return s + (c.protein || 0); }, 0) / 7);
     const weekAvgTargetProtein = U.round1(weekCells.reduce(function (s, c) { return s + (c.targetProtein || 0); }, 0) / 7);
+    const avgCarbs = function (cells) {
+      return cells.length ? U.round1(cells.reduce(function (s, c) { return s + (c.carbs || 0); }, 0) / cells.length) : 0;
+    };
+    const carbTrainingAvg = avgCarbs(weekCells.filter(function (c) { return c.trained; }));
+    const carbRestAvg = avgCarbs(weekCells.filter(function (c) { return !c.trained; }));
     const weekCalendarHtml = '<div class="week-calendar">' + weekCells.map(function (c) {
       const d = new Date(c.date + 'T12:00:00');
       return '<a href="#/cibo" class="week-day' + (c.trained ? ' trained' : '') + (c.isToday ? ' today' : '') + '" data-food-date="' + c.date + '">' +
@@ -297,6 +305,8 @@
       statHtml(statVolume.toLocaleString('it-IT'), 'kg volume') +
       statHtml(U.round1(statRunKm), 'km corsa') +
       statHtml(Math.round(statBjjMin), 'min BJJ') +
+      statHtml(carbTrainingAvg + ' g', 'carbo allerne') +
+      statHtml(carbRestAvg + ' g', 'carbo riposo') +
       '</div><p class="muted" style="margin-top:10px">Calorie medie: <strong>' + weekCaloriesAvg +
       '</strong> · target medio <strong>' + weekTargetAvg + '</strong> kcal a giorno</p>' +
       macroBar('Proteine medie (settimana)', weekAvgProtein, weekAvgTargetProtein, 'g');
@@ -306,7 +316,8 @@
       '<div class="hero-card">' +
         '<div class="hero-row">' +
           '<div><p class="hero-date">' + esc(U.formatDateIT(today)) + '</p>' +
-          '<span class="pill">Target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</span></div>' +
+          '<span class="pill">Target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</span>' +
+          (streak > 0 ? '<span class="pill streak-pill">🔥 ' + streak + ' gg di fila</span>' : '') + '</div>' +
           calorieRing(totals.calories, target.calories) +
         '</div>' +
         dayTypeSelectHtml(pref) +
@@ -525,23 +536,26 @@
     bindDayTypeSelect();
   }
 
-  function setsEditorHtml(count) {
+  function setsEditorHtml(count, sets) {
     let rows = '';
     for (let i = 0; i < count; i++) {
+      const s = sets && sets[i] ? sets[i] : { reps: 10, weight: 0 };
       rows += '<div class="set-row">' +
-        '<div><label>Serie ' + (i + 1) + ' — rep</label><input data-set-reps type="number" min="0" step="1" value="10" inputmode="numeric"></div>' +
-        '<div><label>Peso (kg)</label><input data-set-weight type="number" min="0" step="0.5" value="0" inputmode="decimal"></div>' +
+        '<div><label>Serie ' + (i + 1) + ' — rep</label><input data-set-reps type="number" min="0" step="1" value="' + esc(s.reps) + '" inputmode="numeric"></div>' +
+        '<div><label>Peso (kg)</label><input data-set-weight type="number" min="0" step="0.5" value="' + esc(s.weight) + '" inputmode="decimal"></div>' +
         '<button type="button" class="danger small" data-remove-set>✕</button></div>';
     }
     return rows;
   }
 
-  function exerciseBlockHtml(n) {
+  function exerciseBlockHtml(n, item) {
+    const name = item && item.name ? item.name : '';
+    const sets = item && item.sets && item.sets.length ? item.sets : null;
     return '<div class="exercise-block" data-ex-block>' +
       '<div class="row between" style="margin-bottom:6px"><label style="margin:0">Esercizio ' + n + '</label>' +
       '<button type="button" class="danger small" data-remove-exercise aria-label="Rimuovi esercizio">✕</button></div>' +
-      '<input data-ex-name list="exercise-list" placeholder="Es. Panca inclinata" autocomplete="off">' +
-      '<div class="sets-editor" style="margin-top:8px">' + setsEditorHtml(3) + '</div>' +
+      '<input data-ex-name list="exercise-list" placeholder="Es. Panca inclinata" autocomplete="off" value="' + esc(name) + '">' +
+      '<div class="sets-editor" style="margin-top:8px">' + setsEditorHtml(sets ? sets.length : 3, sets) + '</div>' +
       '<button type="button" class="secondary small" data-add-set style="margin-top:6px">＋ Aggiungi serie</button>' +
       '</div>';
   }
@@ -576,7 +590,7 @@
   }
 
   async function renderAllenamento() {
-    const [workoutsRaw, savedExercises] = await Promise.all([DB.getAll('workouts'), DB.getAll('exercises')]);
+    const [workoutsRaw, savedExercises, templates] = await Promise.all([DB.getAll('workouts'), DB.getAll('exercises'), DB.getAll('templates')]);
     const workouts = workoutsRaw.map(U.normalizeWorkout);
     workouts.sort(function (a, b) { return (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')); });
     savedExercises.sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -605,6 +619,13 @@
         '<div class="row"><button type="button" class="secondary small" data-use-exercise="' + esc(x.id) + '">Usa</button>' +
         '<button type="button" class="danger small" data-del-exercise="' + esc(x.id) + '">✕</button></div></div>';
     }).join('') : '<p class="muted">Nessun esercizio salvato. In un allenamento da sala pesi spunta "Salva esercizio tra i preferiti".</p>';
+
+    const templateItems = templates.length ? templates.map(function (t) {
+      return '<div class="list-item"><div><strong>' + esc(t.name) + '</strong>' +
+        '<div class="muted">' + esc(SUBTYPES[t.subtype] || 'Sala pesi') + ' · ' + (t.items || []).length + ' esercizi</div></div>' +
+        '<div class="row"><button type="button" class="secondary small" data-apply-template="' + esc(t.id) + '">Applica</button>' +
+        '<button type="button" class="danger small" data-del-template="' + esc(t.id) + '">✕</button></div></div>';
+    }).join('') : '<p class="muted">Nessun template salvato. Compila un allenamento e salvalo come template per il riuso rapido.</p>';
 
     const recent = workouts.slice(0, 20).map(function (w) {
       return '<div class="list-item"><div><div class="muted" style="font-size:0.8rem">' + esc(U.formatDateIT(w.date)) + '</div>' +
@@ -656,6 +677,11 @@
           '<button type="submit" style="margin-top:12px">Salva allenamento</button>' +
         '</form>' +
       '</div>' +
+      '<div class="card"><h3>Template allenamenti</h3>' +
+        '<div class="row" style="margin-bottom:10px"><input id="template-name" placeholder="Nome template (es. Spinta A)" style="flex:1">' +
+        '<button type="button" class="secondary small" id="save-template-btn">Salva attuale</button></div>' +
+        templateItems +
+      '</div>' +
       '<div class="card"><h3>Andamento</h3>' +
         '<h4 class="muted">Sala pesi · volume settimanale (kg)</h4>' + barChart(volumeWeeks, null, 'Volume settimanale sala pesi') +
         '<h4 class="muted" style="margin-top:14px">Corsa · distanza per uscita (km)</h4>' + lineChart(runPoints, 'Distanza per uscita') +
@@ -676,6 +702,21 @@
       '<div class="card"><h3>Registrati recentemente</h3>' + recent + '</div>';
 
     const form = view.querySelector('#workout-form');
+
+    function collectExerciseItems() {
+      const items = [];
+      view.querySelectorAll('#exercises-editor [data-ex-block]').forEach(function (block) {
+        const name = block.querySelector('[data-ex-name]').value.trim();
+        const sets = Array.from(block.querySelectorAll('.set-row')).map(function (row) {
+          return {
+            reps: U.num(row.querySelector('[data-set-reps]').value),
+            weight: U.num(row.querySelector('[data-set-weight]').value),
+          };
+        }).filter(function (s) { return s.reps > 0; });
+        if (name && sets.length) items.push({ name: name, sets: sets });
+      });
+      return items;
+    }
 
     function renumberExerciseBlocks() {
       const editor = view.querySelector('#exercises-editor');
@@ -789,6 +830,44 @@
       });
     });
 
+    view.querySelector('#save-template-btn').addEventListener('click', async function () {
+      const nameInput = view.querySelector('#template-name');
+      const name = nameInput.value.trim();
+      if (state.workoutCategory !== 'sala_pesi') { notify('Passa a Sala pesi per salvare un template.', 'error'); return; }
+      if (!name) { notify('Inserisci un nome per il template.', 'error'); return; }
+      const items = collectExerciseItems();
+      if (!items.length) { notify('Compila almeno un esercizio nel form.', 'error'); return; }
+      await DB.put('templates', { id: DB.uid(), name: name, subtype: form.subtype.value, items: items, createdAt: new Date().toISOString() });
+      nameInput.value = '';
+      renderAllenamento();
+      notify('Template salvato.');
+    });
+    view.querySelectorAll('[data-apply-template]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const t = templates.find(function (it) { return it.id === btn.dataset.applyTemplate; });
+        if (!t) return;
+        state.workoutCategory = 'sala_pesi';
+        if (t.subtype) state.workoutSubtype = t.subtype;
+        renderAllenamento().then(function () {
+          const editor = view.querySelector('#exercises-editor');
+          if (editor) {
+            editor.innerHTML = (t.items || []).map(function (item, i) { return exerciseBlockHtml(i + 1, item); }).join('');
+          }
+          const f = view.querySelector('#workout-form');
+          if (f) f.scrollIntoView({ behavior: 'smooth' });
+          notify('Template "' + t.name + '" applicato.');
+        });
+      });
+    });
+    view.querySelectorAll('[data-del-template]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        if (confirm('Eliminare questo template?')) {
+          await DB.del('templates', btn.dataset.delTemplate);
+          renderAllenamento();
+        }
+      });
+    });
+
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       const category = state.workoutCategory;
@@ -807,17 +886,7 @@
       };
       const newPrMessages = [];
       if (category === 'sala_pesi') {
-        const items = [];
-        view.querySelectorAll('#exercises-editor [data-ex-block]').forEach(function (block) {
-          const name = block.querySelector('[data-ex-name]').value.trim();
-          const sets = Array.from(block.querySelectorAll('.set-row')).map(function (row) {
-            return {
-              reps: U.num(row.querySelector('[data-set-reps]').value),
-              weight: U.num(row.querySelector('[data-set-weight]').value),
-            };
-          }).filter(function (s) { return s.reps > 0; });
-          if (name && sets.length) items.push({ name: name, sets: sets });
-        });
+        const items = collectExerciseItems();
         if (!items.length) { notify('Inserisci almeno un esercizio con almeno una serie.', 'error'); return; }
         w.subtype = form.subtype.value;
         w.exercises = items;
@@ -887,6 +956,12 @@
         '</div>' +
         '<label>Modalità import</label><select id="import-mode"><option value="merge">Unione (non sovrascrive)</option><option value="replace">Sostituisci tutto</option></select>' +
       '</div>' +
+      '<div class="card"><h3>Esporta CSV</h3>' +
+        '<label>Dato da esportare</label><select id="csv-type">' +
+          '<option value="meals">Pasti</option><option value="workouts">Allenamenti</option><option value="weights">Pesi</option>' +
+        '</select>' +
+        '<button type="button" id="csv-export-btn" class="secondary" style="margin-top:10px">Esporta CSV</button>' +
+      '</div>' +
       '<div class="card"><h3>Installazione su iPhone</h3>' +
         '<p class="muted">Apri questo sito in Safari → Pulsante Condividi → “Aggiungi a Home”. L’app funzionerà anche offline.</p>' +
       '</div>';
@@ -935,6 +1010,43 @@
         notify('Import fallito: ' + err.message, 'error');
       }
       e.target.value = '';
+    });
+
+    view.querySelector('#csv-export-btn').addEventListener('click', async function () {
+      const type = view.querySelector('#csv-type').value;
+      let headers, rows, filename;
+      if (type === 'workouts') {
+        const ws = (await DB.getAll('workouts')).map(U.normalizeWorkout);
+        ws.sort(function (a, b) { return a.date.localeCompare(b.date); });
+        headers = ['data', 'categoria', 'sottotipo', 'esercizi', 'serie', 'volume_kg', 'rpe', 'note'];
+        rows = ws.map(function (w) {
+          const items = U.workoutItems(w);
+          return [w.date, w.category, w.subtype || '',
+            items.map(function (i) { return i.name; }).join('; '),
+            items.map(function (i) { return (i.sets || []).map(function (s) { return s.reps + 'x' + s.weight; }).join(','); }).join(' | '),
+            U.workoutVolume(w), w.rpe || '', w.notes || ''];
+        });
+        filename = 'fit-traker-allenamenti';
+      } else if (type === 'weights') {
+        const ws = await DB.getAll('weights');
+        ws.sort(function (a, b) { return a.date.localeCompare(b.date); });
+        headers = ['data', 'peso_kg'];
+        rows = ws.map(function (w) { return [w.date, w.value]; });
+        filename = 'fit-traker-pesi';
+      } else {
+        const ms = await DB.getAll('meals');
+        ms.sort(function (a, b) { return a.date.localeCompare(b.date); });
+        headers = ['data', 'alimento', 'grammi', 'calorie', 'proteine', 'carboidrati', 'grassi', 'fibre'];
+        rows = ms.map(function (m) { return [m.date, m.name, m.grams, m.calories, m.protein, m.carbs, m.fat, m.fiber]; });
+        filename = 'fit-traker-pasti';
+      }
+      const blob = new Blob(['\uFEFF' + U.toCsv(headers, rows)], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename + '-' + U.todayStr() + '.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      notify('CSV esportato.');
     });
   }
 
