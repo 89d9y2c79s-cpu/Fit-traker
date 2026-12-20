@@ -45,6 +45,10 @@
       '<div class="bar' + (over ? ' over' : '') + '"><div style="width:' + pct + '%"></div></div>';
   }
 
+  function statHtml(value, label) {
+    return '<div class="stat"><span class="stat-value">' + esc(value) + '</span><span class="stat-label">' + esc(label) + '</span></div>';
+  }
+
   async function loadTargets() {
     const raw = await DB.getTargets();
     if (raw) return U.normalizeTargets(raw);
@@ -251,6 +255,48 @@
       '<input name="weight" type="number" min="30" max="300" step="0.1" required inputmode="decimal" placeholder="Peso in kg" style="max-width:150px">' +
       '<button type="submit" class="secondary small">Salva peso di oggi</button></form>';
 
+    const weekDates = U.currentWeekDates();
+    const WD_INITIALS = ['D', 'L', 'M', 'M', 'G', 'V', 'S'];
+    const weekCells = [];
+    let statTrainings = 0, statVolume = 0, statRunKm = 0, statBjjMin = 0;
+    for (const d of weekDates) {
+      const [dayMeals, dayWorkoutsRaw] = await Promise.all([
+        DB.getByIndex('meals', 'date', d),
+        DB.getByIndex('workouts', 'date', d),
+      ]);
+      const dayWorkouts = dayWorkoutsRaw.map(U.normalizeWorkout);
+      const dt = U.resolveDayType(pref, dayWorkouts.length > 0);
+      const summary = U.summarizeDay(dayMeals, dayWorkouts, targets[dt].calories);
+      weekCells.push({
+        date: d, trained: summary.trained, macroHit: summary.macroHit,
+        isToday: d === today, calories: summary.calories, target: summary.targetCalories,
+      });
+      for (const w of dayWorkouts) {
+        statTrainings += 1;
+        if (w.category === 'sala_pesi') statVolume += U.workoutVolume(w);
+        if (w.category === 'corsa') statRunKm += U.num(w.distanceKm);
+        if (w.category === 'bjj') statBjjMin += U.num(w.durationMin);
+      }
+    }
+    const weekCaloriesAvg = Math.round(weekCells.reduce(function (s, c) { return s + c.calories; }, 0) / 7);
+    const weekTargetAvg = Math.round(weekCells.reduce(function (s, c) { return s + c.target; }, 0) / 7);
+    const weekCalendarHtml = '<div class="week-calendar">' + weekCells.map(function (c) {
+      const d = new Date(c.date + 'T12:00:00');
+      return '<a href="#/cibo" class="week-day' + (c.trained ? ' trained' : '') + (c.isToday ? ' today' : '') + '" data-food-date="' + c.date + '">' +
+        (c.macroHit ? '<span class="macro-dot"></span>' : '') +
+        '<span class="wd-label">' + WD_INITIALS[d.getDay()] + '</span>' +
+        '<span class="wd-num">' + d.getDate() + '</span></a>';
+    }).join('') + '</div>' +
+    '<div class="week-legend"><span><span class="legend-box"></span>Allenato</span>' +
+    '<span><span class="legend-dot"></span>Target calorico centrato</span></div>';
+    const weekStatsHtml = '<div class="stats-grid">' +
+      statHtml(statTrainings, 'allenamenti') +
+      statHtml(statVolume.toLocaleString('it-IT'), 'kg volume') +
+      statHtml(U.round1(statRunKm), 'km corsa') +
+      statHtml(Math.round(statBjjMin), 'min BJJ') +
+      '</div><p class="muted" style="margin-top:10px">Calorie medie: <strong>' + weekCaloriesAvg +
+      '</strong> · target medio <strong>' + weekTargetAvg + '</strong> kcal a giorno</p>';
+
     view.innerHTML = '' +
       backupReminder +
       '<div class="hero-card">' +
@@ -265,6 +311,8 @@
         macroBar('Carboidrati', totals.carbs, target.carbs, 'g') +
         macroBar('Grassi', totals.fat, target.fat, 'g') +
       '</div>' +
+      '<div class="card"><h3>Settimana</h3>' + weekCalendarHtml + '</div>' +
+      '<div class="card"><h3>Questa settimana</h3>' + weekStatsHtml + '</div>' +
       '<div class="card"><h3>Ripartizione calorie dei macro</h3>' + macroDonutHtml(totals) + '</div>' +
       '<div class="card"><h3>Allenamento di oggi</h3>' + workoutHtml + '</div>' +
       '<div class="card"><h3>Peso corporeo</h3>' + weightHtml + '</div>' +
@@ -279,6 +327,13 @@
       await DB.put('weights', { id: 'w-' + today, date: today, value: value, createdAt: new Date().toISOString() });
       renderOggi();
       notify('Peso salvato.');
+    });
+    view.querySelectorAll('[data-food-date]').forEach(function (cell) {
+      cell.addEventListener('click', function (e) {
+        e.preventDefault();
+        state.foodDate = cell.dataset.foodDate;
+        location.hash = '#/cibo';
+      });
     });
   }
 

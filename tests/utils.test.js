@@ -206,6 +206,27 @@ test('setsVolume e setsMaxWeight funzionano su serie singole', function () {
   assert.strictEqual(U.setsMaxWeight(sets), 85);
 });
 
+test('currentWeekDates restituisce lun-dom della settimana corrente', function () {
+  const days = U.currentWeekDates();
+  assert.strictEqual(days.length, 7);
+  assert.strictEqual(new Date(days[0] + 'T12:00:00').getDay(), 1);
+  assert.strictEqual(new Date(days[6] + 'T12:00:00').getDay(), 0);
+  assert.ok(days.indexOf(U.todayStr()) !== -1);
+});
+
+test('summarizeDay segnala allenamento e target centrato', function () {
+  const s = U.summarizeDay([{ calories: 2900 }], [{}], 2850);
+  assert.strictEqual(s.trained, true);
+  assert.strictEqual(s.macroHit, true);
+  assert.strictEqual(s.calories, 2900);
+});
+
+test('summarizeDay: target non centrato o target zero', function () {
+  assert.strictEqual(U.summarizeDay([{ calories: 2000 }], [], 2850).macroHit, false);
+  assert.strictEqual(U.summarizeDay([{ calories: 2000 }], [], 0).macroHit, false);
+  assert.strictEqual(U.summarizeDay([], [], 2850).trained, false);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });
