@@ -152,6 +152,10 @@ th { color: var(--text-dim); font-weight: 600; }
 
 .chart { width: 100%; height: auto; background: var(--bg); border-radius: 8px; }
 
+.cat-btn.active { background: var(--accent); color: #052e16; }
+
+h4 { font-size: 0.9rem; }
+
 .notice { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); margin: 10px 0; font-size: 0.9rem; }
 .notice.error { background: #7f1d1d; }
 .notice.ok { background: var(--accent-dim); }

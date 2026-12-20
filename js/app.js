@@ -9,7 +9,16 @@
     foodDate: U.todayStr(),
     historyExercise: '',
     setCount: 3,
+    workoutCategory: 'sala_pesi',
+    workoutSubtype: 'spinta',
   };
+
+  const CATEGORIES = {
+    sala_pesi: { label: 'Sala pesi', icon: '🏋️' },
+    bjj: { label: 'BJJ', icon: '🥋' },
+    corsa: { label: 'Corsa', icon: '🏃' },
+  };
+  const SUBTYPES = { spinta: 'Spinta', tirata: 'Tirata', gambe_spalle: 'Gambe-Spalle' };
 
   function esc(s) {
     return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -72,6 +81,52 @@
     });
   }
 
+  function workoutTitle(w) {
+    if (w.category === 'sala_pesi') {
+      return '<strong>' + esc(w.exercise) + '</strong> <span class="muted">· ' + esc(SUBTYPES[w.subtype] || 'Sala pesi') + '</span>';
+    }
+    if (w.category === 'corsa') return '<strong>🏃 Corsa</strong>';
+    return '<strong>🥋 BJJ</strong>' + (w.exercise ? ' <span class="muted">· ' + esc(w.exercise) + '</span>' : '');
+  }
+
+  function workoutDetails(w) {
+    if (w.category === 'sala_pesi') {
+      return '<div class="muted">' + w.sets.length + ' serie · ' + U.workoutTotalReps(w) + ' rep · max ' + U.maxWeight(w) + ' kg · volume ' + U.workoutVolume(w) + ' kg' + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + '</div>';
+    }
+    if (w.category === 'corsa') {
+      const pace = U.calcPace(w.distanceKm, w.durationMin);
+      return '<div class="muted">' + esc(w.distanceKm) + ' km · ' + esc(U.formatDuration(w.durationMin)) + ' · ritmo ' + esc(U.formatPace(pace)) + ' /km' + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + '</div>';
+    }
+    return '<div class="muted">' + esc(U.formatDuration(w.durationMin)) + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + '</div>';
+  }
+
+  function macroDonutHtml(totals) {
+    const mk = U.macroKcal(totals);
+    const slices = [
+      { label: 'Proteine', value: mk.protein, color: '#22c55e', grams: totals.protein },
+      { label: 'Carboidrati', value: mk.carbs, color: '#38bdf8', grams: totals.carbs },
+      { label: 'Grassi', value: mk.fat, color: '#f59e0b', grams: totals.fat },
+    ];
+    const total = slices.reduce(function (s, x) { return s + x.value; }, 0);
+    if (total <= 0) return '<p class="muted">Inserisci dei pasti per vedere la ripartizione.</p>';
+    let offset = 25;
+    const arcs = slices.filter(function (s) { return s.value > 0; }).map(function (s) {
+      const pct = (s.value / total) * 100;
+      const arc = '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="' + s.color + '" stroke-width="6" stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '"/>';
+      offset -= pct;
+      return arc;
+    }).join('');
+    const legend = slices.map(function (s) {
+      const pct = Math.round((s.value / total) * 100);
+      return '<div class="row between" style="margin:4px 0"><span><span style="color:' + s.color + '">●</span> ' + s.label + '</span><span class="muted">' + esc(s.grams) + ' g · ' + pct + '%</span></div>';
+    }).join('');
+    return '<div class="row" style="align-items:center;gap:18px">' +
+      '<svg viewBox="0 0 42 42" style="width:130px;flex-shrink:0" role="img" aria-label="Ripartizione calorie macro">' + arcs +
+      '<text x="21" y="20.5" text-anchor="middle" font-size="4.5" fill="#e2e8f0" font-weight="700">' + esc(totals.calories) + '</text>' +
+      '<text x="21" y="25.5" text-anchor="middle" font-size="3" fill="#94a3b8">kcal</text></svg>' +
+      '<div style="flex:1">' + legend + '</div></div>';
+  }
+
   function lineChart(points, valueLabel) {
     if (!points.length) return '<p class="muted">Nessun dato disponibile.</p>';
     const W = 600, H = 220, PL = 44, PR = 12, PT = 16, PB = 34;
@@ -98,7 +153,7 @@
       '<polyline points="' + coords + '" fill="none" stroke="#22c55e" stroke-width="2"/>' + dots + '</svg>';
   }
 
-  function barChart7(days, target) {
+  function barChart(days, target, ariaLabel) {
     const W = 600, H = 180, PL = 40, PR = 10, PT = 14, PB = 30;
     const max = Math.max(target || 0, Math.max.apply(null, days.map(function (d) { return d.value; })) || 1) * 1.1;
     const innerW = W - PL - PR;
@@ -112,7 +167,7 @@
         '<text x="' + (x + slot * 0.35).toFixed(1) + '" y="' + (H - 10) + '" fill="#94a3b8" font-size="11" text-anchor="middle">' + esc(d.label) + '</text>';
     }).join('');
     const targetLine = target ? '<line x1="' + PL + '" y1="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" x2="' + (W - PR) + '" y2="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="5,4" stroke-width="1"/>' : '';
-    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Calorie ultimi 7 giorni">' + targetLine + bars + '</svg>';
+    return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(ariaLabel || 'Grafico a barre') + '">' + targetLine + bars + '</svg>';
   }
 
   async function renderOggi() {
@@ -133,12 +188,11 @@
       return { label: U.formatDateIT(d).split(' ').pop(), value: U.sumMeals(allMeals[i]).calories };
     });
 
+    const workoutsNorm = workouts.map(U.normalizeWorkout);
     let workoutHtml = '<p class="muted">Nessun allenamento registrato oggi.</p>';
-    if (workouts.length) {
-      workoutHtml = workouts.map(function (w) {
-        return '<div class="list-item"><div><strong>' + esc(w.exercise) + '</strong> <span class="muted">' + esc(w.type) + '</span>' +
-          '<div class="muted">' + w.sets.length + ' serie · ' + U.workoutTotalReps(w) + ' rep · ' + U.maxWeight(w) + ' kg max · RPE ' + esc(w.rpe || '-') + '</div></div>' +
-          '<span class="accent">' + U.workoutVolume(w) + ' kg</span></div>';
+    if (workoutsNorm.length) {
+      workoutHtml = workoutsNorm.map(function (w) {
+        return '<div class="list-item"><div>' + workoutTitle(w) + workoutDetails(w) + '</div></div>';
       }).join('');
     }
 
@@ -152,8 +206,9 @@
         macroBar('Carboidrati', totals.carbs, target.carbs, 'g') +
         macroBar('Grassi', totals.fat, target.fat, 'g') +
       '</div>' +
+      '<div class="card"><h3>Ripartizione calorie dei macro</h3>' + macroDonutHtml(totals) + '</div>' +
       '<div class="card"><h3>Allenamento di oggi</h3>' + workoutHtml + '</div>' +
-      '<div class="card"><h3>Calorie ultimi 7 giorni</h3>' + barChart7(week, target.calories) +
+      '<div class="card"><h3>Calorie ultimi 7 giorni</h3>' + barChart(week, target.calories, 'Calorie ultimi 7 giorni') +
         '<p class="muted">Linea tratteggiata = target giornaliero.</p></div>' +
       '<div class="row wrap"><a href="#/cibo"><button>＋ Pasto</button></a> <a href="#/allenamento"><button class="secondary">＋ Allenamento</button></a></div>';
     bindDayTypeSelect();
@@ -354,72 +409,166 @@
     return rows;
   }
 
+  function categoryFieldsHtml(savedExercises) {
+    const cat = state.workoutCategory;
+    if (cat === 'sala_pesi') {
+      const saved = savedExercises.filter(function (x) { return x.category === 'sala_pesi'; });
+      return '<label>Giorno di allenamento</label><select name="subtype">' +
+          Object.keys(SUBTYPES).map(function (k) {
+            return '<option value="' + k + '"' + (state.workoutSubtype === k ? ' selected' : '') + '>' + SUBTYPES[k] + '</option>';
+          }).join('') + '</select>' +
+        '<label>Esercizio *</label><input name="exercise" required list="exercise-list" placeholder="Es. Panca inclinata" autocomplete="off">' +
+        '<datalist id="exercise-list">' + saved.map(function (x) {
+          return '<option value="' + esc(x.name) + '">' + esc(SUBTYPES[x.subtype] || '') + '</option>';
+        }).join('') + '</datalist>' +
+        '<label class="row" style="margin-top:8px"><input type="checkbox" name="saveExercise" style="width:auto;margin-right:8px"> Salva esercizio tra i preferiti</label>' +
+        '<label>Serie</label><div id="sets-editor">' + setsEditorHtml(state.setCount) + '</div>' +
+        '<button type="button" class="secondary small" id="add-set">＋ Aggiungi serie</button>';
+    }
+    if (cat === 'corsa') {
+      return '<div class="grid-2">' +
+          '<div><label>Distanza (km) *</label><input name="distanceKm" type="number" min="0" step="0.01" required inputmode="decimal" placeholder="Es. 5"></div>' +
+          '<div><label>Tempo *</label><div class="row">' +
+            '<input name="durationMin" type="number" min="0" step="1" required inputmode="numeric" placeholder="min">' +
+            '<input name="durationSec" type="number" min="0" max="59" step="1" inputmode="numeric" placeholder="sec">' +
+          '</div></div>' +
+        '</div>' +
+        '<p class="muted" id="pace-preview" style="margin-top:8px"></p>';
+    }
+    return '<label>Titolo sessione (facoltativo)</label><input name="sessionTitle" placeholder="Es. Sparring serale" autocomplete="off">' +
+      '<label>Durata (minuti) *</label><input name="durationMin" type="number" min="0" step="1" required inputmode="numeric" placeholder="Es. 90">';
+  }
+
   async function renderAllenamento() {
-    const workouts = await DB.getAll('workouts');
-    workouts.sort(function (a, b) { return (b.date + b.createdAt).localeCompare(a.date + a.createdAt); });
-    const exercises = Array.from(new Set(workouts.map(function (w) { return w.exercise; }))).sort();
-    if (!state.historyExercise && exercises.length) state.historyExercise = exercises[0];
+    const [workoutsRaw, savedExercises] = await Promise.all([DB.getAll('workouts'), DB.getAll('exercises')]);
+    const workouts = workoutsRaw.map(U.normalizeWorkout);
+    workouts.sort(function (a, b) { return (b.date + (b.createdAt || '')).localeCompare(a.date + (a.createdAt || '')); });
+    savedExercises.sort(function (a, b) { return a.name.localeCompare(b.name); });
+
+    const weightWorkouts = workouts.filter(function (w) { return w.category === 'sala_pesi'; });
+    const historyExercises = Array.from(new Set(weightWorkouts.map(function (w) { return w.exercise; }).filter(Boolean))).sort();
+    if (!state.historyExercise && historyExercises.length) state.historyExercise = historyExercises[0];
+
+    const favItems = savedExercises.length ? savedExercises.map(function (x) {
+      return '<div class="list-item"><div><strong>' + esc(x.name) + '</strong>' +
+        '<div class="muted">' + esc(CATEGORIES[x.category] ? CATEGORIES[x.category].label : x.category) + (x.subtype ? ' · ' + esc(SUBTYPES[x.subtype] || x.subtype) : '') + '</div></div>' +
+        '<div class="row"><button type="button" class="secondary small" data-use-exercise="' + esc(x.id) + '">Usa</button>' +
+        '<button type="button" class="danger small" data-del-exercise="' + esc(x.id) + '">✕</button></div></div>';
+    }).join('') : '<p class="muted">Nessun esercizio salvato. In un allenamento da sala pesi spunta "Salva esercizio tra i preferiti".</p>';
 
     const recent = workouts.slice(0, 20).map(function (w) {
-      const setsText = w.sets.map(function (s, i) { return (i + 1) + '×' + s.reps + ' @' + s.weight + 'kg'; }).join(', ');
-      return '<div class="list-item"><div><strong>' + esc(U.formatDateIT(w.date)) + ' — ' + esc(w.exercise) + '</strong>' +
-        '<div class="muted">' + esc(setsText) + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + (w.notes ? '<br>' + esc(w.notes) : '') + '</div></div>' +
-        '<div style="text-align:right"><span class="accent">' + U.workoutVolume(w) + ' kg</span>' +
-        '<div><button class="danger small" data-del-workout="' + esc(w.id) + '">✕</button></div></div></div>';
+      return '<div class="list-item"><div><div class="muted" style="font-size:0.8rem">' + esc(U.formatDateIT(w.date)) + '</div>' +
+        workoutTitle(w) + workoutDetails(w) + (w.notes ? '<div class="muted">' + esc(w.notes) + '</div>' : '') + '</div>' +
+        '<button class="danger small" data-del-workout="' + esc(w.id) + '">✕</button></div>';
     }).join('') || '<p class="muted">Nessun allenamento registrato.</p>';
 
-    const historyWorkouts = workouts.filter(function (w) { return w.exercise === state.historyExercise; })
+    const historyWorkouts = weightWorkouts.filter(function (w) { return w.exercise === state.historyExercise; })
       .sort(function (a, b) { return a.date.localeCompare(b.date); });
     const historyPoints = historyWorkouts.map(function (w) {
       return { label: U.formatDateIT(w.date).split(' ').pop(), value: U.workoutVolume(w) };
+    });
+    const historyMaxPoints = historyWorkouts.map(function (w) {
+      return { label: U.formatDateIT(w.date).split(' ').pop(), value: U.maxWeight(w) };
     });
     const historyTable = historyWorkouts.slice().reverse().map(function (w) {
       const setsText = w.sets.map(function (s, i) { return (i + 1) + '×' + s.reps + '@' + s.weight + 'kg'; }).join(' · ');
       return '<tr><td>' + esc(w.date) + '</td><td>' + esc(setsText) + '</td><td>' + U.maxWeight(w) + ' kg</td><td>' + U.workoutVolume(w) + ' kg</td><td>' + esc(w.rpe || '-') + '</td></tr>';
     }).join('');
 
+    const runWorkouts = workouts.filter(function (w) { return w.category === 'corsa'; })
+      .sort(function (a, b) { return a.date.localeCompare(b.date); });
+    const bjjWorkouts = workouts.filter(function (w) { return w.category === 'bjj'; })
+      .sort(function (a, b) { return a.date.localeCompare(b.date); });
+    const volumeWeeks = U.weeklyBuckets(weightWorkouts, 6, U.workoutVolume);
+    const runPoints = runWorkouts.slice(-10).map(function (w) {
+      return { label: U.formatDateIT(w.date).split(' ').pop(), value: U.round1(w.distanceKm) };
+    });
+    const bjjPoints = bjjWorkouts.slice(-10).map(function (w) {
+      return { label: U.formatDateIT(w.date).split(' ').pop(), value: Math.round(w.durationMin) };
+    });
+
     view.innerHTML = '' +
       '<h2>Allenamento</h2>' +
       '<div class="card"><h3>Nuovo allenamento</h3>' +
         '<form id="workout-form">' +
-          '<div class="grid-2">' +
-            '<div><label>Data</label><input name="date" type="date" value="' + U.todayStr() + '" required></div>' +
-            '<div><label>Tipo</label><select name="type"><option value="Forza">Forza</option><option value="Cardio">Cardio</option><option value="Altro">Altro</option></select></div>' +
+          '<label>Data</label><input name="date" type="date" value="' + U.todayStr() + '" required>' +
+          '<label>Categoria</label><div class="grid-3" id="category-picker">' +
+            Object.keys(CATEGORIES).map(function (c) {
+              return '<button type="button" class="secondary small cat-btn' + (state.workoutCategory === c ? ' active' : '') + '" data-category="' + c + '">' + CATEGORIES[c].icon + ' ' + CATEGORIES[c].label + '</button>';
+            }).join('') +
           '</div>' +
-          '<label>Esercizio / attività *</label><input name="exercise" required list="exercise-list" placeholder="Es. Panca piana">' +
-          '<datalist id="exercise-list">' + exercises.map(function (e) { return '<option value="' + esc(e) + '">'; }).join('') + '</datalist>' +
-          '<label>Serie</label><div id="sets-editor">' + setsEditorHtml(state.setCount) + '</div>' +
-          '<button type="button" class="secondary small" id="add-set">＋ Aggiungi serie</button>' +
-          '<div class="grid-2" style="margin-top:10px">' +
-            '<div><label>RPE (1–10)</label><input name="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal"></div>' +
-          '</div>' +
+          '<div id="category-fields" style="margin-top:10px">' + categoryFieldsHtml(savedExercises) + '</div>' +
+          '<label>RPE (1–10, facoltativo)</label><input name="rpe" type="number" min="1" max="10" step="0.5" inputmode="decimal">' +
           '<label>Note</label><textarea name="notes" rows="2"></textarea>' +
           '<button type="submit" style="margin-top:12px">Salva allenamento</button>' +
         '</form>' +
       '</div>' +
-      '<div class="card"><h3>Storico per esercizio</h3>' +
-        '<select id="history-exercise">' + exercises.map(function (e) {
-          return '<option value="' + esc(e) + '"' + (e === state.historyExercise ? ' selected' : '') + '>' + esc(e) + '</option>';
-        }).join('') + '</select>' +
-        (exercises.length ? '<div style="margin-top:10px">' + lineChart(historyPoints, 'Volume per sessione (kg)') + '</div>' +
-          '<table style="margin-top:10px"><tr><th>Data</th><th>Serie</th><th>Max</th><th>Volume</th><th>RPE</th></tr>' + historyTable + '</table>'
-          : '<p class="muted">Registra un allenamento per vedere lo storico.</p>') +
+      '<div class="card"><h3>Andamento</h3>' +
+        '<h4 class="muted">Sala pesi · volume settimanale (kg)</h4>' + barChart(volumeWeeks, null, 'Volume settimanale sala pesi') +
+        '<h4 class="muted" style="margin-top:14px">Corsa · distanza per uscita (km)</h4>' + lineChart(runPoints, 'Distanza per uscita') +
+        '<h4 class="muted" style="margin-top:14px">BJJ · durata per sessione (min)</h4>' + barChart(bjjPoints, null, 'Durata sessioni BJJ') +
       '</div>' +
+      '<div class="card"><h3>Storico per esercizio (sala pesi)</h3>' +
+        (historyExercises.length ?
+          '<select id="history-exercise">' + historyExercises.map(function (e) {
+            return '<option value="' + esc(e) + '"' + (e === state.historyExercise ? ' selected' : '') + '>' + esc(e) + '</option>';
+          }).join('') + '</select>' +
+          '<div style="margin-top:10px">' + lineChart(historyPoints, 'Volume per sessione') + '</div>' +
+          '<h4 class="muted" style="margin-top:14px">Peso massimo per sessione (kg)</h4>' + lineChart(historyMaxPoints, 'Peso massimo') +
+          '<table style="margin-top:10px"><tr><th>Data</th><th>Serie</th><th>Max</th><th>Volume</th><th>RPE</th></tr>' + historyTable + '</table>'
+          : '<p class="muted">Registra un allenamento da sala pesi per vedere lo storico.</p>') +
+      '</div>' +
+      '<div class="card"><h3>Esercizi preferiti</h3>' + favItems + '</div>' +
       '<div class="card"><h3>Registrati recentemente</h3>' + recent + '</div>';
 
-    view.querySelector('#add-set').addEventListener('click', function () {
-      state.setCount += 1;
-      view.querySelector('#sets-editor').insertAdjacentHTML('beforeend', setsEditorHtml(1).replace('Serie 1', 'Serie ' + state.setCount));
-    });
-    view.querySelector('#sets-editor').addEventListener('click', function (e) {
-      if (e.target.hasAttribute('data-remove-set')) {
-        e.target.closest('.set-row').remove();
+    const form = view.querySelector('#workout-form');
+
+    function bindCategoryFields() {
+      const subtypeSel = form.querySelector('[name="subtype"]');
+      if (subtypeSel) {
+        subtypeSel.addEventListener('change', function () { state.workoutSubtype = subtypeSel.value; });
       }
+      const addSet = view.querySelector('#add-set');
+      if (addSet) {
+        addSet.addEventListener('click', function () {
+          state.setCount += 1;
+          view.querySelector('#sets-editor').insertAdjacentHTML('beforeend', setsEditorHtml(1).replace('Serie 1', 'Serie ' + state.setCount));
+        });
+        view.querySelector('#sets-editor').addEventListener('click', function (e) {
+          if (e.target.hasAttribute('data-remove-set')) e.target.closest('.set-row').remove();
+        });
+      }
+    }
+    bindCategoryFields();
+
+    view.querySelectorAll('[data-category]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.workoutCategory = btn.dataset.category;
+        view.querySelectorAll('[data-category]').forEach(function (b) {
+          b.classList.toggle('active', b.dataset.category === state.workoutCategory);
+        });
+        view.querySelector('#category-fields').innerHTML = categoryFieldsHtml(savedExercises);
+        bindCategoryFields();
+      });
     });
-    view.querySelector('#history-exercise').addEventListener('change', function (e) {
-      state.historyExercise = e.target.value;
-      renderAllenamento();
+
+    form.addEventListener('input', function () {
+      if (state.workoutCategory !== 'corsa') return;
+      const preview = view.querySelector('#pace-preview');
+      if (!preview) return;
+      const km = U.num(form.distanceKm.value);
+      const min = U.num(form.durationMin.value) + U.num(form.durationSec.value) / 60;
+      const pace = U.calcPace(km, min);
+      preview.textContent = pace ? 'Ritmo: ' + U.formatPace(pace) + ' /km' : '';
     });
+
+    const historySel = view.querySelector('#history-exercise');
+    if (historySel) {
+      historySel.addEventListener('change', function (e) {
+        state.historyExercise = e.target.value;
+        renderAllenamento();
+      });
+    }
     view.querySelectorAll('[data-del-workout]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         if (confirm('Eliminare questo allenamento?')) {
@@ -428,28 +577,77 @@
         }
       });
     });
-    view.querySelector('#workout-form').addEventListener('submit', async function (e) {
+    view.querySelectorAll('[data-use-exercise]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const x = savedExercises.find(function (it) { return it.id === btn.dataset.useExercise; });
+        if (!x) return;
+        state.workoutCategory = x.category;
+        if (x.subtype) state.workoutSubtype = x.subtype;
+        renderAllenamento().then(function () {
+          const f = view.querySelector('#workout-form');
+          if (f) {
+            if (f.exercise) f.exercise.value = x.name;
+            if (f.subtype && x.subtype) f.subtype.value = x.subtype;
+            f.scrollIntoView({ behavior: 'smooth' });
+          }
+        });
+      });
+    });
+    view.querySelectorAll('[data-del-exercise]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        if (confirm('Eliminare questo esercizio dai preferiti?')) {
+          await DB.del('exercises', btn.dataset.delExercise);
+          renderAllenamento();
+        }
+      });
+    });
+
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
-      const form = e.target;
-      const sets = Array.from(view.querySelectorAll('#sets-editor .set-row')).map(function (row) {
-        return {
-          reps: U.num(row.querySelector('[data-set-reps]').value),
-          weight: U.num(row.querySelector('[data-set-weight]').value),
-        };
-      }).filter(function (s) { return s.reps > 0; });
-      if (!sets.length) { notify('Aggiungi almeno una serie con ripetizioni.', 'error'); return; }
-      const exercise = form.exercise.value.trim();
-      if (!exercise) return;
-      await DB.put('workouts', {
+      const category = state.workoutCategory;
+      const w = {
         id: DB.uid(),
         date: form.date.value,
-        type: form.type.value,
-        exercise: exercise,
-        sets: sets,
+        category: category,
+        subtype: null,
+        exercise: '',
+        sets: [],
+        distanceKm: null,
+        durationMin: null,
         rpe: form.rpe.value ? U.num(form.rpe.value) : null,
         notes: form.notes.value.trim(),
         createdAt: new Date().toISOString(),
-      });
+      };
+      if (category === 'sala_pesi') {
+        const sets = Array.from(view.querySelectorAll('#sets-editor .set-row')).map(function (row) {
+          return {
+            reps: U.num(row.querySelector('[data-set-reps]').value),
+            weight: U.num(row.querySelector('[data-set-weight]').value),
+          };
+        }).filter(function (s) { return s.reps > 0; });
+        if (!sets.length) { notify('Aggiungi almeno una serie con ripetizioni.', 'error'); return; }
+        w.subtype = form.subtype.value;
+        w.exercise = form.exercise.value.trim();
+        if (!w.exercise) { notify('Inserisci il nome dell\'esercizio.', 'error'); return; }
+        w.sets = sets;
+        if (form.saveExercise && form.saveExercise.checked) {
+          const exists = savedExercises.some(function (x) {
+            return x.category === 'sala_pesi' && x.name.toLowerCase() === w.exercise.toLowerCase();
+          });
+          if (!exists) {
+            await DB.put('exercises', { id: DB.uid(), name: w.exercise, category: 'sala_pesi', subtype: w.subtype });
+          }
+        }
+      } else if (category === 'corsa') {
+        w.distanceKm = U.num(form.distanceKm.value);
+        w.durationMin = U.num(form.durationMin.value) + U.num(form.durationSec.value) / 60;
+        if (w.distanceKm <= 0 || w.durationMin <= 0) { notify('Inserisci distanza e tempo validi.', 'error'); return; }
+      } else {
+        w.durationMin = U.num(form.durationMin.value);
+        w.exercise = form.sessionTitle ? form.sessionTitle.value.trim() : '';
+        if (w.durationMin <= 0) { notify('Inserisci la durata della sessione.', 'error'); return; }
+      }
+      await DB.put('workouts', w);
       state.setCount = 3;
       renderAllenamento();
       notify('Allenamento salvato.');

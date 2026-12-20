@@ -106,6 +106,49 @@ test('scalePer100 arrotonda le calorie', function () {
   assert.strictEqual(scaled.calories, 44);
 });
 
+test('normalizeWorkout migra i workouts legacy Forza', function () {
+  const w = U.normalizeWorkout({ type: 'Forza', exercise: 'Panca', sets: [{ reps: 10, weight: 60 }] });
+  assert.strictEqual(w.category, 'sala_pesi');
+  assert.strictEqual(w.sets.length, 1);
+});
+
+test('normalizeWorkout migra i workouts legacy Cardio', function () {
+  const w = U.normalizeWorkout({ type: 'Cardio', exercise: 'Run' });
+  assert.strictEqual(w.category, 'corsa');
+});
+
+test('normalizeWorkout lascia invariato un workout moderno', function () {
+  const w = { category: 'corsa', distanceKm: 5, durationMin: 25 };
+  assert.strictEqual(U.normalizeWorkout(w), w);
+});
+
+test('calcPace calcola il ritmo min/km', function () {
+  assert.strictEqual(U.calcPace(10, 50), 5);
+  assert.strictEqual(U.calcPace(0, 50), null);
+  assert.strictEqual(U.calcPace(10, 0), null);
+});
+
+test('formatPace formatta min:sec', function () {
+  assert.strictEqual(U.formatPace(5.5333), '5:32');
+  assert.strictEqual(U.formatPace(null), '-');
+});
+
+test('formatDuration formatta minuti e ore', function () {
+  assert.strictEqual(U.formatDuration(45), '45 min');
+  assert.strictEqual(U.formatDuration(75), '1h 15');
+});
+
+test('macroKcal converte i grammi in calorie stimate', function () {
+  assert.deepStrictEqual(U.macroKcal({ protein: 100, carbs: 200, fat: 50 }), { protein: 400, carbs: 800, fat: 450 });
+});
+
+test('weeklyBuckets aggrega i workouts nella settimana corretta', function () {
+  const buckets = U.weeklyBuckets([{ date: U.todayStr() }], 3, function () { return 1; });
+  assert.strictEqual(buckets.length, 3);
+  assert.strictEqual(buckets[2].value, 1);
+  assert.strictEqual(buckets[0].value + buckets[1].value, 0);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });

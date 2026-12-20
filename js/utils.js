@@ -119,6 +119,71 @@
     return hasWorkout ? 'allenamento' : 'riposo';
   }
 
+  function normalizeWorkout(w) {
+    if (w && w.category) return w;
+    const type = w && w.type;
+    let category;
+    if (type === 'Cardio') category = 'corsa';
+    else if (type === 'Forza') category = 'sala_pesi';
+    else category = w && w.sets && w.sets.length ? 'sala_pesi' : 'bjj';
+    return Object.assign({}, w, {
+      category: category,
+      subtype: w.subtype || null,
+      sets: (w && w.sets) || [],
+      distanceKm: (w && w.distanceKm) || null,
+      durationMin: (w && w.durationMin) || null,
+    });
+  }
+
+  function calcPace(distanceKm, durationMin) {
+    const d = num(distanceKm);
+    const t = num(durationMin);
+    if (d <= 0 || t <= 0) return null;
+    return t / d;
+  }
+
+  function formatPace(minPerKm) {
+    if (minPerKm === null || minPerKm === undefined || !isFinite(minPerKm)) return '-';
+    const totalSec = Math.round(minPerKm * 60);
+    return Math.floor(totalSec / 60) + ':' + String(totalSec % 60).padStart(2, '0');
+  }
+
+  function formatDuration(min) {
+    const t = Math.round(num(min));
+    if (t <= 0) return '0 min';
+    const h = Math.floor(t / 60);
+    const m = t % 60;
+    return h > 0 ? h + 'h ' + String(m).padStart(2, '0') : m + ' min';
+  }
+
+  function macroKcal(totals) {
+    return {
+      protein: num(totals.protein) * 4,
+      carbs: num(totals.carbs) * 4,
+      fat: num(totals.fat) * 9,
+    };
+  }
+
+  function weeklyBuckets(workouts, nWeeks, valueFn) {
+    const buckets = [];
+    const today = new Date();
+    const dayOfWeek = (today.getDay() + 6) % 7;
+    const thisMonday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayOfWeek);
+    for (let i = nWeeks - 1; i >= 0; i--) {
+      const start = new Date(thisMonday.getFullYear(), thisMonday.getMonth(), thisMonday.getDate() - i * 7);
+      buckets.push({ start: toDateStr(start), label: start.getDate() + '/' + (start.getMonth() + 1), value: 0 });
+    }
+    for (const w of workouts) {
+      const d = new Date(w.date + 'T12:00:00');
+      if (isNaN(d.getTime())) continue;
+      const dow = (d.getDay() + 6) % 7;
+      const monday = toDateStr(new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow));
+      const bucket = buckets.find(function (b) { return b.start === monday; });
+      if (bucket) bucket.value += valueFn(w);
+    }
+    return buckets;
+  }
+
   function lastNDates(n) {
     const out = [];
     const today = todayStr();
@@ -142,6 +207,12 @@
     normalizeTarget,
     normalizeTargets,
     resolveDayType,
+    normalizeWorkout,
+    calcPace,
+    formatPace,
+    formatDuration,
+    macroKcal,
+    weeklyBuckets,
     lastNDates,
   };
 });
