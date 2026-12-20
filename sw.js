@@ -1,4 +1,4 @@
-const CACHE = 'fit-traker-v6';
+const CACHE = 'fit-traker-v7';
 const ASSETS = [
   './',
   './index.html',

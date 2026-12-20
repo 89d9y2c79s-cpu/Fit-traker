@@ -6,7 +6,7 @@ Diario personale di **allenamenti** e **macronutrienti**, come Progress Web App 
 - **Cibo**: registro pasti con calorie, proteine, carboidrati, grassi e fibre; **calcolo automatico dei macro da valori etichetta per 100 g × grammi mangiati**, con anteprima in tempo reale; alimenti salvati per riuso rapido; **due target giornalieri (giorno allenamento / giorno riposo)** con selezione automatica in base agli allenamenti registrati e toggle manuale; barre di progresso e grafico delle calorie degli ultimi 7 giorni.
 - **Allenamento**: tre categorie — **sala pesi** (giorni Spinta / Tirata / Gambe-Spalle, esercizi con serie rep × peso, RPE), **BJJ** (durata sessione, RPE, note) e **corsa** (distanza + tempo con ritmo calcolato automaticamente). Esercizi salvabili tra i **preferiti** con riuso rapido. Grafici: donut di ripartizione calorie macro, volume sala pesi settimanale, distanza delle corse, durate BJJ, storico per esercizio con volume e peso massimo.
 - **Peso corporeo**: registration del peso nella dashboard con grafico di andamento e media mobile (4 pesate), delta rispetto alla prima pesata.
-- **Backup**: export/import dei dati in JSON dalle Impostazioni (include pasti, alimenti, allenamenti, esercizi preferiti, pesate e target).
+- **Backup**: export/import dei dati in JSON dalle Impostazioni (include pasti, alimenti, allenamenti, esercizi preferiti, pesate e target), con **promemoria automatico** in dashboard se passa più di 7 giorni dall'ultimo export.
 
 ## Installazione su iPhone
 
