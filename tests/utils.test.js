@@ -181,6 +181,31 @@ test('needsBackupReminder: backup oltre la soglia richiede promemoria', function
   assert.strictEqual(U.needsBackupReminder('2026-12-14', '2026-12-20', 7), false);
 });
 
+test('workoutItems migra il formato legacy exercise+sets', function () {
+  const items = U.workoutItems({ exercise: 'Panca', sets: [{ reps: 10, weight: 60 }] });
+  assert.strictEqual(items.length, 1);
+  assert.strictEqual(items[0].name, 'Panca');
+  assert.strictEqual(items[0].sets.length, 1);
+});
+
+test('workoutVolume somma piu esercizi in un unico allenamento', function () {
+  const w = {
+    exercises: [
+      { name: 'Panca inclinata', sets: [{ reps: 10, weight: 60 }] },
+      { name: 'Sviluppatore', sets: [{ reps: 12, weight: 20 }, { reps: 10, weight: 20 }] },
+    ],
+  };
+  assert.strictEqual(U.workoutVolume(w), 1040);
+  assert.strictEqual(U.workoutTotalReps(w), 32);
+  assert.strictEqual(U.maxWeight(w), 60);
+});
+
+test('setsVolume e setsMaxWeight funzionano su serie singole', function () {
+  const sets = [{ reps: 8, weight: 80 }, { reps: 8, weight: 85 }];
+  assert.strictEqual(U.setsVolume(sets), 1320);
+  assert.strictEqual(U.setsMaxWeight(sets), 85);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });

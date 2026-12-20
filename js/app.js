@@ -99,7 +99,9 @@
 
   function workoutTitle(w) {
     if (w.category === 'sala_pesi') {
-      return '<strong>' + esc(w.exercise) + '</strong> <span class="muted">· ' + esc(SUBTYPES[w.subtype] || 'Sala pesi') + '</span>';
+      const names = U.workoutItems(w).map(function (i) { return i.name; }).filter(Boolean);
+      const label = names.length > 2 ? names.slice(0, 2).join(' + ') + ' +' + (names.length - 2) : names.join(' + ');
+      return '<strong>' + esc(label || 'Sala pesi') + '</strong> <span class="muted">· ' + esc(SUBTYPES[w.subtype] || 'Sala pesi') + '</span>';
     }
     if (w.category === 'corsa') return '<strong>🏃 Corsa</strong>';
     return '<strong>🥋 BJJ</strong>' + (w.exercise ? ' <span class="muted">· ' + esc(w.exercise) + '</span>' : '');
@@ -107,7 +109,9 @@
 
   function workoutDetails(w) {
     if (w.category === 'sala_pesi') {
-      return '<div class="muted">' + w.sets.length + ' serie · ' + U.workoutTotalReps(w) + ' rep · max ' + U.maxWeight(w) + ' kg · volume ' + U.workoutVolume(w) + ' kg' + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + '</div>';
+      const items = U.workoutItems(w);
+      const setCount = items.reduce(function (s, i) { return s + (i.sets || []).length; }, 0);
+      return '<div class="muted">' + items.length + ' esercizi · ' + setCount + ' serie · ' + U.workoutTotalReps(w) + ' rep · volume ' + U.workoutVolume(w) + ' kg' + (w.rpe ? ' · RPE ' + esc(w.rpe) : '') + '</div>';
     }
     if (w.category === 'corsa') {
       const pace = U.calcPace(w.distanceKm, w.durationMin);
@@ -473,6 +477,16 @@
     return rows;
   }
 
+  function exerciseBlockHtml(n) {
+    return '<div class="exercise-block" data-ex-block>' +
+      '<div class="row between" style="margin-bottom:6px"><label style="margin:0">Esercizio ' + n + '</label>' +
+      '<button type="button" class="danger small" data-remove-exercise aria-label="Rimuovi esercizio">✕</button></div>' +
+      '<input data-ex-name list="exercise-list" placeholder="Es. Panca inclinata" autocomplete="off">' +
+      '<div class="sets-editor" style="margin-top:8px">' + setsEditorHtml(3) + '</div>' +
+      '<button type="button" class="secondary small" data-add-set style="margin-top:6px">＋ Aggiungi serie</button>' +
+      '</div>';
+  }
+
   function categoryFieldsHtml(savedExercises) {
     const cat = state.workoutCategory;
     if (cat === 'sala_pesi') {
@@ -481,13 +495,12 @@
           Object.keys(SUBTYPES).map(function (k) {
             return '<option value="' + k + '"' + (state.workoutSubtype === k ? ' selected' : '') + '>' + SUBTYPES[k] + '</option>';
           }).join('') + '</select>' +
-        '<label>Esercizio *</label><input name="exercise" required list="exercise-list" placeholder="Es. Panca inclinata" autocomplete="off">' +
         '<datalist id="exercise-list">' + saved.map(function (x) {
           return '<option value="' + esc(x.name) + '">' + esc(SUBTYPES[x.subtype] || '') + '</option>';
         }).join('') + '</datalist>' +
-        '<label class="row" style="margin-top:8px"><input type="checkbox" name="saveExercise" style="width:auto;margin-right:8px"> Salva esercizio tra i preferiti</label>' +
-        '<label>Serie</label><div id="sets-editor">' + setsEditorHtml(state.setCount) + '</div>' +
-        '<button type="button" class="secondary small" id="add-set">＋ Aggiungi serie</button>';
+        '<div id="exercises-editor" style="margin-top:10px">' + exerciseBlockHtml(1) + '</div>' +
+        '<button type="button" class="secondary small" id="add-exercise">＋ Aggiungi altro esercizio</button>' +
+        '<label class="row" style="margin-top:10px"><input type="checkbox" name="saveExercise" style="width:auto;margin-right:8px"> Salva i nuovi esercizi tra i preferiti</label>';
     }
     if (cat === 'corsa') {
       return '<div class="grid-2">' +
@@ -510,7 +523,21 @@
     savedExercises.sort(function (a, b) { return a.name.localeCompare(b.name); });
 
     const weightWorkouts = workouts.filter(function (w) { return w.category === 'sala_pesi'; });
-    const historyExercises = Array.from(new Set(weightWorkouts.map(function (w) { return w.exercise; }).filter(Boolean))).sort();
+    const exerciseSessions = [];
+    for (const w of weightWorkouts) {
+      for (const item of U.workoutItems(w)) {
+        if (!item.name) continue;
+        exerciseSessions.push({
+          date: w.date,
+          name: item.name,
+          sets: item.sets || [],
+          volume: U.setsVolume(item.sets),
+          maxWeight: U.setsMaxWeight(item.sets),
+          rpe: w.rpe,
+        });
+      }
+    }
+    const historyExercises = Array.from(new Set(exerciseSessions.map(function (s) { return s.name; }))).sort();
     if (!state.historyExercise && historyExercises.length) state.historyExercise = historyExercises[0];
 
     const favItems = savedExercises.length ? savedExercises.map(function (x) {
@@ -526,17 +553,17 @@
         '<button class="danger small" data-del-workout="' + esc(w.id) + '">✕</button></div>';
     }).join('') || '<p class="muted">Nessun allenamento registrato.</p>';
 
-    const historyWorkouts = weightWorkouts.filter(function (w) { return w.exercise === state.historyExercise; })
+    const historyWorkouts = exerciseSessions.filter(function (s) { return s.name === state.historyExercise; })
       .sort(function (a, b) { return a.date.localeCompare(b.date); });
-    const historyPoints = historyWorkouts.map(function (w) {
-      return { label: U.formatDateIT(w.date).split(' ').pop(), value: U.workoutVolume(w) };
+    const historyPoints = historyWorkouts.map(function (s) {
+      return { label: U.formatDateIT(s.date).split(' ').pop(), value: s.volume };
     });
-    const historyMaxPoints = historyWorkouts.map(function (w) {
-      return { label: U.formatDateIT(w.date).split(' ').pop(), value: U.maxWeight(w) };
+    const historyMaxPoints = historyWorkouts.map(function (s) {
+      return { label: U.formatDateIT(s.date).split(' ').pop(), value: s.maxWeight };
     });
-    const historyTable = historyWorkouts.slice().reverse().map(function (w) {
-      const setsText = w.sets.map(function (s, i) { return (i + 1) + '×' + s.reps + '@' + s.weight + 'kg'; }).join(' · ');
-      return '<tr><td>' + esc(w.date) + '</td><td>' + esc(setsText) + '</td><td>' + U.maxWeight(w) + ' kg</td><td>' + U.workoutVolume(w) + ' kg</td><td>' + esc(w.rpe || '-') + '</td></tr>';
+    const historyTable = historyWorkouts.slice().reverse().map(function (s) {
+      const setsText = s.sets.map(function (set, i) { return (i + 1) + '×' + set.reps + '@' + set.weight + 'kg'; }).join(' · ');
+      return '<tr><td>' + esc(s.date) + '</td><td>' + esc(setsText) + '</td><td>' + s.maxWeight + ' kg</td><td>' + s.volume + ' kg</td><td>' + esc(s.rpe || '-') + '</td></tr>';
     }).join('');
 
     const runWorkouts = workouts.filter(function (w) { return w.category === 'corsa'; })
@@ -587,19 +614,53 @@
 
     const form = view.querySelector('#workout-form');
 
+    function renumberExerciseBlocks() {
+      const editor = view.querySelector('#exercises-editor');
+      if (!editor) return;
+      editor.querySelectorAll('[data-ex-block]').forEach(function (block, i) {
+        const label = block.querySelector('label');
+        if (label) label.textContent = 'Esercizio ' + (i + 1);
+      });
+    }
+
+    function renumberSets(block) {
+      block.querySelectorAll('.sets-editor .set-row').forEach(function (row, i) {
+        const label = row.querySelector('label');
+        if (label) label.textContent = 'Serie ' + (i + 1) + ' — rep';
+      });
+    }
+
     function bindCategoryFields() {
       const subtypeSel = form.querySelector('[name="subtype"]');
       if (subtypeSel) {
         subtypeSel.addEventListener('change', function () { state.workoutSubtype = subtypeSel.value; });
       }
-      const addSet = view.querySelector('#add-set');
-      if (addSet) {
-        addSet.addEventListener('click', function () {
-          state.setCount += 1;
-          view.querySelector('#sets-editor').insertAdjacentHTML('beforeend', setsEditorHtml(1).replace('Serie 1', 'Serie ' + state.setCount));
-        });
-        view.querySelector('#sets-editor').addEventListener('click', function (e) {
-          if (e.target.hasAttribute('data-remove-set')) e.target.closest('.set-row').remove();
+      const editor = view.querySelector('#exercises-editor');
+      if (!editor) return;
+      editor.addEventListener('click', function (e) {
+        const block = e.target.closest('[data-ex-block]');
+        if (e.target.hasAttribute('data-add-set') && block) {
+          block.querySelector('.sets-editor').insertAdjacentHTML('beforeend', setsEditorHtml(1));
+          renumberSets(block);
+        }
+        if (e.target.hasAttribute('data-remove-set') && block) {
+          e.target.closest('.set-row').remove();
+          renumberSets(block);
+        }
+        if (e.target.hasAttribute('data-remove-exercise') && block) {
+          if (editor.querySelectorAll('[data-ex-block]').length <= 1) {
+            notify('Deve esserci almeno un esercizio.', 'error');
+            return;
+          }
+          block.remove();
+          renumberExerciseBlocks();
+        }
+      });
+      const addExercise = view.querySelector('#add-exercise');
+      if (addExercise) {
+        addExercise.addEventListener('click', function () {
+          editor.insertAdjacentHTML('beforeend', exerciseBlockHtml(editor.querySelectorAll('[data-ex-block]').length + 1));
+          renumberExerciseBlocks();
         });
       }
     }
@@ -649,11 +710,10 @@
         if (x.subtype) state.workoutSubtype = x.subtype;
         renderAllenamento().then(function () {
           const f = view.querySelector('#workout-form');
-          if (f) {
-            if (f.exercise) f.exercise.value = x.name;
-            if (f.subtype && x.subtype) f.subtype.value = x.subtype;
-            f.scrollIntoView({ behavior: 'smooth' });
-          }
+          const nameInput = view.querySelector('#exercises-editor [data-ex-name]');
+          if (nameInput) nameInput.value = x.name;
+          if (f && f.subtype && x.subtype) f.subtype.value = x.subtype;
+          if (f) f.scrollIntoView({ behavior: 'smooth' });
         });
       });
     });
@@ -683,23 +743,27 @@
         createdAt: new Date().toISOString(),
       };
       if (category === 'sala_pesi') {
-        const sets = Array.from(view.querySelectorAll('#sets-editor .set-row')).map(function (row) {
-          return {
-            reps: U.num(row.querySelector('[data-set-reps]').value),
-            weight: U.num(row.querySelector('[data-set-weight]').value),
-          };
-        }).filter(function (s) { return s.reps > 0; });
-        if (!sets.length) { notify('Aggiungi almeno una serie con ripetizioni.', 'error'); return; }
+        const items = [];
+        view.querySelectorAll('#exercises-editor [data-ex-block]').forEach(function (block) {
+          const name = block.querySelector('[data-ex-name]').value.trim();
+          const sets = Array.from(block.querySelectorAll('.set-row')).map(function (row) {
+            return {
+              reps: U.num(row.querySelector('[data-set-reps]').value),
+              weight: U.num(row.querySelector('[data-set-weight]').value),
+            };
+          }).filter(function (s) { return s.reps > 0; });
+          if (name && sets.length) items.push({ name: name, sets: sets });
+        });
+        if (!items.length) { notify('Inserisci almeno un esercizio con almeno una serie.', 'error'); return; }
         w.subtype = form.subtype.value;
-        w.exercise = form.exercise.value.trim();
-        if (!w.exercise) { notify('Inserisci il nome dell\'esercizio.', 'error'); return; }
-        w.sets = sets;
+        w.exercises = items;
         if (form.saveExercise && form.saveExercise.checked) {
-          const exists = savedExercises.some(function (x) {
-            return x.category === 'sala_pesi' && x.name.toLowerCase() === w.exercise.toLowerCase();
-          });
-          if (!exists) {
-            await DB.put('exercises', { id: DB.uid(), name: w.exercise, category: 'sala_pesi', subtype: w.subtype });
+          const known = savedExercises.map(function (x) { return x.name.toLowerCase(); });
+          for (const item of items) {
+            if (known.indexOf(item.name.toLowerCase()) === -1) {
+              await DB.put('exercises', { id: DB.uid(), name: item.name, category: 'sala_pesi', subtype: w.subtype });
+              known.push(item.name.toLowerCase());
+            }
           }
         }
       } else if (category === 'corsa') {
