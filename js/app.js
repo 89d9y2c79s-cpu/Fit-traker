@@ -270,6 +270,7 @@
       weekCells.push({
         date: d, trained: summary.trained, macroHit: summary.macroHit,
         isToday: d === today, calories: summary.calories, target: summary.targetCalories,
+        protein: summary.protein, targetProtein: summary.targetProtein,
       });
       for (const w of dayWorkouts) {
         statTrainings += 1;
@@ -280,6 +281,8 @@
     }
     const weekCaloriesAvg = Math.round(weekCells.reduce(function (s, c) { return s + c.calories; }, 0) / 7);
     const weekTargetAvg = Math.round(weekCells.reduce(function (s, c) { return s + c.target; }, 0) / 7);
+    const weekAvgProtein = U.round1(weekCells.reduce(function (s, c) { return s + (c.protein || 0); }, 0) / 7);
+    const weekAvgTargetProtein = U.round1(weekCells.reduce(function (s, c) { return s + (c.targetProtein || 0); }, 0) / 7);
     const weekCalendarHtml = '<div class="week-calendar">' + weekCells.map(function (c) {
       const d = new Date(c.date + 'T12:00:00');
       return '<a href="#/cibo" class="week-day' + (c.trained ? ' trained' : '') + (c.isToday ? ' today' : '') + '" data-food-date="' + c.date + '">' +
@@ -295,7 +298,8 @@
       statHtml(U.round1(statRunKm), 'km corsa') +
       statHtml(Math.round(statBjjMin), 'min BJJ') +
       '</div><p class="muted" style="margin-top:10px">Calorie medie: <strong>' + weekCaloriesAvg +
-      '</strong> · target medio <strong>' + weekTargetAvg + '</strong> kcal a giorno</p>';
+      '</strong> · target medio <strong>' + weekTargetAvg + '</strong> kcal a giorno</p>' +
+      macroBar('Proteine medie (settimana)', weekAvgProtein, weekAvgTargetProtein, 'g');
 
     view.innerHTML = '' +
       backupReminder +
@@ -621,6 +625,9 @@
       return '<tr><td>' + esc(s.date) + '</td><td>' + esc(setsText) + '</td><td>' + s.maxWeight + ' kg</td><td>' + s.volume + ' kg</td><td>' + esc(s.rpe || '-') + '</td></tr>';
     }).join('');
 
+    const pr = U.personalBest(historyWorkouts);
+    const prHtml = pr ? '<div class="pr-banner"><span>🏆 Record personale</span><strong>' + esc(pr.maxWeight) + ' kg</strong><span class="muted">· ' + esc(U.formatDateIT(pr.date)) + '</span></div>' : '';
+
     const runWorkouts = workouts.filter(function (w) { return w.category === 'corsa'; })
       .sort(function (a, b) { return a.date.localeCompare(b.date); });
     const bjjWorkouts = workouts.filter(function (w) { return w.category === 'bjj'; })
@@ -656,6 +663,7 @@
       '</div>' +
       '<div class="card"><h3>Storico per esercizio (sala pesi)</h3>' +
         (historyExercises.length ?
+          prHtml +
           '<select id="history-exercise">' + historyExercises.map(function (e) {
             return '<option value="' + esc(e) + '"' + (e === state.historyExercise ? ' selected' : '') + '>' + esc(e) + '</option>';
           }).join('') + '</select>' +
@@ -797,6 +805,7 @@
         notes: form.notes.value.trim(),
         createdAt: new Date().toISOString(),
       };
+      const newPrMessages = [];
       if (category === 'sala_pesi') {
         const items = [];
         view.querySelectorAll('#exercises-editor [data-ex-block]').forEach(function (block) {
@@ -812,6 +821,18 @@
         if (!items.length) { notify('Inserisci almeno un esercizio con almeno una serie.', 'error'); return; }
         w.subtype = form.subtype.value;
         w.exercises = items;
+        const previousBest = {};
+        for (const ow of workouts) {
+          if (ow.category !== 'sala_pesi') continue;
+          for (const it of U.workoutItems(ow)) {
+            if (!it.name) continue;
+            previousBest[it.name] = Math.max(previousBest[it.name] || 0, U.setsMaxWeight(it.sets));
+          }
+        }
+        for (const item of items) {
+          const mw = U.setsMaxWeight(item.sets);
+          if (mw > (previousBest[item.name] || 0)) newPrMessages.push(item.name + ' (' + mw + ' kg)');
+        }
         if (form.saveExercise && form.saveExercise.checked) {
           const known = savedExercises.map(function (x) { return x.name.toLowerCase(); });
           for (const item of items) {
@@ -833,7 +854,7 @@
       await DB.put('workouts', w);
       state.setCount = 3;
       renderAllenamento();
-      notify('Allenamento salvato.');
+      notify('Allenamento salvato.' + (newPrMessages.length ? ' 🏆 Nuovo record: ' + newPrMessages.join(', ') : ''));
     });
   }
 
