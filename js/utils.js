@@ -226,14 +226,17 @@
     return out;
   }
 
-  function summarizeDay(meals, workouts, targetCalories) {
+  function summarizeDay(meals, workouts, target) {
     const totals = sumMeals(meals || []);
-    const target = num(targetCalories);
+    const t = target && typeof target === 'object' ? target : {};
+    const targetProtein = num(t.protein);
     return {
       trained: (workouts || []).length > 0,
       calories: totals.calories,
-      targetCalories: target,
-      macroHit: target > 0 && totals.calories >= target,
+      protein: totals.protein,
+      targetCalories: num(t.calories),
+      targetProtein: targetProtein,
+      macroHit: targetProtein > 0 && totals.protein >= targetProtein,
     };
   }
 

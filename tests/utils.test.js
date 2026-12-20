@@ -214,17 +214,23 @@ test('currentWeekDates restituisce lun-dom della settimana corrente', function (
   assert.ok(days.indexOf(U.todayStr()) !== -1);
 });
 
-test('summarizeDay segnala allenamento e target centrato', function () {
-  const s = U.summarizeDay([{ calories: 2900 }], [{}], 2850);
+test('summarizeDay segnala allenamento e target proteine centrato', function () {
+  const s = U.summarizeDay([{ calories: 2900, protein: 200 }], [{}], { calories: 2850, protein: 197 });
   assert.strictEqual(s.trained, true);
   assert.strictEqual(s.macroHit, true);
   assert.strictEqual(s.calories, 2900);
+  assert.strictEqual(s.protein, 200);
 });
 
-test('summarizeDay: target non centrato o target zero', function () {
-  assert.strictEqual(U.summarizeDay([{ calories: 2000 }], [], 2850).macroHit, false);
-  assert.strictEqual(U.summarizeDay([{ calories: 2000 }], [], 0).macroHit, false);
-  assert.strictEqual(U.summarizeDay([], [], 2850).trained, false);
+test('summarizeDay: proteine al target esatto contano come centrato', function () {
+  const s = U.summarizeDay([{ protein: 197 }], [], { calories: 2850, protein: 197 });
+  assert.strictEqual(s.macroHit, true);
+});
+
+test('summarizeDay: proteine sotto target o target zero', function () {
+  assert.strictEqual(U.summarizeDay([{ calories: 2000, protein: 150 }], [], { calories: 2850, protein: 197 }).macroHit, false);
+  assert.strictEqual(U.summarizeDay([{ calories: 2000, protein: 150 }], [], { calories: 2850, protein: 0 }).macroHit, false);
+  assert.strictEqual(U.summarizeDay([], [], { calories: 2850, protein: 197 }).trained, false);
 });
 
 test('formatDateIT produce una stringa', function () {
