@@ -13,6 +13,7 @@ Diario personale di **allenamenti** e **macronutrienti**, come Progress Web App 
 - **Export CSV** di pasti, allenamenti e pesate dalle Impostazioni, oltre al backup JSON.
 - **ACWR load management** in dashboard: rapporto carico 7 giorni / media 28 giorni con indicatore di rischio sovraccarico.
 - **Heatmap annuale di costanza** e **tema chiaro/scuro** con animazioni fluide ai grafici (Impostazioni → Aspetto).
+- **Tooltip interattivi** su tutti i grafici: tocca punti, barre, fette del donut, anello calorie e celle della heatmap per i dettagli esatti.
 - **Backup**: export/import dei dati in JSON dalle Impostazioni (include pasti, alimenti, allenamenti, esercizi preferiti, pesate e target), con **promemoria automatico** in dashboard se passa più di 7 giorni dall'ultimo export.
 
 ## Installazione su iPhone

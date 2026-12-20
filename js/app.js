@@ -36,6 +36,37 @@
     setTimeout(function () { div.remove(); }, 4000);
   }
 
+  let tipEl = null;
+  function ensureTooltip() {
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.className = 'chart-tooltip';
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  }
+  function showTooltip(text, x, y) {
+    const el = ensureTooltip();
+    el.textContent = text;
+    el.style.display = 'block';
+    const w = el.offsetWidth;
+    const left = Math.max(w / 2 + 8, Math.min(window.innerWidth - w / 2 - 8, x));
+    el.style.left = left + 'px';
+    el.style.top = Math.max(44, y) + 'px';
+  }
+  function hideTooltip() {
+    if (tipEl) tipEl.style.display = 'none';
+  }
+  document.addEventListener('click', function (e) {
+    const el = e.target.closest ? e.target.closest('[data-tip]') : null;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      showTooltip(el.getAttribute('data-tip'), rect.left + rect.width / 2, rect.top - 8);
+    } else {
+      hideTooltip();
+    }
+  });
+
   function macroBar(label, value, target, unit) {
     const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
     const over = target > 0 && value > target;
@@ -89,7 +120,8 @@
     const pct = target > 0 ? Math.min(100, (consumed / target) * 100) : 0;
     const over = target > 0 && consumed > target;
     const stroke = over ? '#f87171' : 'url(#ringGradient)';
-    return '<div class="ring-hero">' +
+    const tip = 'Calorie: ' + consumed + ' / ' + target + ' kcal (' + Math.round(pct) + '%)';
+    return '<div class="ring-hero" data-tip="' + esc(tip) + '" style="cursor:pointer">' +
       '<svg viewBox="0 0 42 42" role="img" aria-label="Calorie consumate rispetto al target">' +
       '<defs><linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">' +
       '<stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#14b8a6"/></linearGradient></defs>' +
@@ -142,7 +174,8 @@
     }).join('');
     const legend = slices.map(function (s) {
       const pct = Math.round((s.value / total) * 100);
-      return '<div class="row between" style="margin:4px 0"><span><span style="color:' + s.color + '">●</span> ' + s.label + '</span><span class="muted">' + esc(s.grams) + ' g · ' + pct + '%</span></div>';
+      const tip = s.label + ': ' + s.grams + ' g · ' + pct + '% · ~' + Math.round(s.value) + ' kcal';
+      return '<div class="row between" style="margin:4px 0;cursor:pointer" data-tip="' + esc(tip) + '"><span><span style="color:' + s.color + '">●</span> ' + s.label + '</span><span class="muted">' + esc(s.grams) + ' g · ' + pct + '%</span></div>';
     }).join('');
     return '<div class="row" style="align-items:center;gap:18px">' +
       '<svg viewBox="0 0 42 42" style="width:130px;flex-shrink:0" role="img" aria-label="Ripartizione calorie macro">' + arcs +
@@ -167,9 +200,11 @@
     const coords = points.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.value).toFixed(1); }).join(' ');
     const secondCoords = secondPoints ? secondPoints.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.value).toFixed(1); }).join(' ') : '';
     const dots = points.map(function (p, i) {
-      return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.value).toFixed(1) + '" r="4" fill="#22c55e"></circle>' +
-        '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" class="c-label" font-size="11" text-anchor="middle">' + esc(p.label) + '</text>' +
-        '<text x="' + x(i).toFixed(1) + '" y="' + (y(p.value) - 9).toFixed(1) + '" class="c-value" font-size="11" text-anchor="middle">' + esc(p.value) + '</text>';
+      const tip = p.label + ' · ' + p.value + (valueLabel ? ' ' + valueLabel : '');
+      return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.value).toFixed(1) + '" r="4" fill="#22c55e" pointer-events="none"></circle>' +
+        '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.value).toFixed(1) + '" r="12" fill="transparent" data-tip="' + esc(tip) + '" style="cursor:pointer"></circle>' +
+        '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" class="c-label" font-size="11" text-anchor="middle" pointer-events="none">' + esc(p.label) + '</text>' +
+        '<text x="' + x(i).toFixed(1) + '" y="' + (y(p.value) - 9).toFixed(1) + '" class="c-value" font-size="11" text-anchor="middle" pointer-events="none">' + esc(p.value) + '</text>';
     }).join('');
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(valueLabel) + '">' +
       '<line x1="' + PL + '" y1="' + y(min) + '" x2="' + (W - PR) + '" y2="' + y(min) + '" class="c-axis" stroke-width="1"/>' +
@@ -193,7 +228,7 @@
       const h = max > 0 ? (d.value / max) * innerH : 0;
       const x = PL + i * slot + slot * 0.15;
       const color = target && d.value > target ? '#ef4444' : '#22c55e';
-      return '<rect x="' + x.toFixed(1) + '" y="' + (PT + innerH - h).toFixed(1) + '" width="' + (slot * 0.7).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + color + '"/>' +
+      return '<rect x="' + x.toFixed(1) + '" y="' + (PT + innerH - h).toFixed(1) + '" width="' + (slot * 0.7).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + color + '" data-tip="' + esc(d.label + ': ' + d.value) + '" style="cursor:pointer"/>' +
         '<text x="' + (x + slot * 0.35).toFixed(1) + '" y="' + (H - 10) + '" class="c-label" font-size="11" text-anchor="middle">' + esc(d.label) + '</text>';
     }).join('');
     const targetLine = target ? '<line x1="' + PL + '" y1="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" x2="' + (W - PR) + '" y2="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" class="c-target" stroke-dasharray="5,4" stroke-width="1"/>' : '';
@@ -326,7 +361,7 @@
       const totals = U.sumMeals(mealsByDate[ds] || []);
       const trained = dw.length > 0;
       const hit = tgt.protein > 0 && totals.protein >= tgt.protein;
-      levelByDate[ds] = (trained ? 1 : 0) + (hit ? 1 : 0);
+      levelByDate[ds] = { trained: trained, hit: hit };
     });
     const year = new Date().getFullYear();
     const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -338,8 +373,10 @@
     for (let i = 0; i < daysInYear; i++) {
       const d = new Date(year, 0, 1 + i);
       const ds = U.toDateStr(d);
-      const level = levelByDate[ds] || 0;
-      heatmapCells += '<span class="hm-cell l' + level + (ds === today ? ' today' : '') + '" title="' + ds + '"></span>';
+      const info = levelByDate[ds];
+      const level = info ? (info.trained ? 1 : 0) + (info.hit ? 1 : 0) : 0;
+      const tip = info ? (ds + ' · ' + (info.trained ? 'allenato' : 'riposo') + (info.hit ? ' · proteine ✓' : '')) : ds;
+      heatmapCells += '<span class="hm-cell l' + level + (ds === today ? ' today' : '') + '" data-tip="' + esc(tip) + '"></span>';
     }
     const heatmapHtml = '<div class="heatmap-scroll"><div class="heatmap">' + heatmapCells + '</div></div>' +
       '<div class="week-legend"><span>Meno</span><span class="hm-cell"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span>Più</span></div>';
