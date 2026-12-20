@@ -76,6 +76,17 @@
     return m;
   }
 
+  function scalePer100(values, grams) {
+    const factor = num(grams) / 100;
+    return {
+      calories: Math.round(num(values.calories) * factor),
+      protein: round1(num(values.protein) * factor),
+      carbs: round1(num(values.carbs) * factor),
+      fat: round1(num(values.fat) * factor),
+      fiber: round1(num(values.fiber) * factor),
+    };
+  }
+
   function defaultTarget() {
     return { calories: 2500, protein: 160, carbs: 250, fat: 70, fiber: 30 };
   }
@@ -110,6 +121,7 @@
     workoutVolume,
     workoutTotalReps,
     maxWeight,
+    scalePer100,
     defaultTarget,
     normalizeTarget,
     lastNDates,

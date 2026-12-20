@@ -77,6 +77,21 @@ test('normalizeTarget usa default per valori mancanti', function () {
   assert.strictEqual(partial.protein, d.protein);
 });
 
+test('scalePer100 scala i macro in base ai grammi', function () {
+  const scaled = U.scalePer100({ calories: 200, protein: 20, carbs: 30, fat: 5, fiber: 3 }, 150);
+  assert.deepStrictEqual(scaled, { calories: 300, protein: 30, carbs: 45, fat: 7.5, fiber: 4.5 });
+});
+
+test('scalePer100 con 0 grammi da zero', function () {
+  const scaled = U.scalePer100({ calories: 200, protein: 20, carbs: 30, fat: 5, fiber: 3 }, 0);
+  assert.deepStrictEqual(scaled, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+});
+
+test('scalePer100 arrotonda le calorie', function () {
+  const scaled = U.scalePer100({ calories: 133, protein: 0, carbs: 0, fat: 0, fiber: 0 }, 33);
+  assert.strictEqual(scaled.calories, 44);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });
