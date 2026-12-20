@@ -167,6 +167,20 @@ test('movingAverage con finestra 1 restituisce i valori originali', function () 
   assert.strictEqual(U.movingAverage(entries, 1)[0].value, 94.3);
 });
 
+test('needsBackupReminder: senza backup il promemoria è sempre attivo', function () {
+  assert.strictEqual(U.needsBackupReminder(null, '2026-12-20', 7), true);
+});
+
+test('needsBackupReminder: backup recente non richiede promemoria', function () {
+  assert.strictEqual(U.needsBackupReminder('2026-12-19', '2026-12-20', 7), false);
+});
+
+test('needsBackupReminder: backup oltre la soglia richiede promemoria', function () {
+  assert.strictEqual(U.needsBackupReminder('2026-12-12', '2026-12-20', 7), true);
+  assert.strictEqual(U.needsBackupReminder('2026-12-13', '2026-12-20', 7), true);
+  assert.strictEqual(U.needsBackupReminder('2026-12-14', '2026-12-20', 7), false);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });

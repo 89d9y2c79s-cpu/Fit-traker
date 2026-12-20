@@ -194,13 +194,19 @@
 
   async function renderOggi() {
     const today = U.todayStr();
-    const [meals, workouts, targets, pref, weightEntriesRaw] = await Promise.all([
+    const [meals, workouts, targets, pref, weightEntriesRaw, backupRow] = await Promise.all([
       DB.getByIndex('meals', 'date', today),
       DB.getByIndex('workouts', 'date', today),
       loadTargets(),
       loadDayTypePref(),
       DB.getAll('weights'),
+      DB.get('settings', 'lastBackupAt'),
     ]);
+    const lastBackup = backupRow ? backupRow.value : null;
+    const backupReminder = U.needsBackupReminder(lastBackup, today, 7)
+      ? '<div class="notice ok row between"><div><strong>Backup consigliato</strong><div class="muted">Esporta una copia dei tuoi dati per non perderli.</div></div>' +
+        '<a href="#/impostazioni"><button class="secondary small">Esporta</button></a></div>'
+      : '';
     const weightEntries = weightEntriesRaw.sort(function (a, b) { return a.date.localeCompare(b.date); });
     const dayType = U.resolveDayType(pref, workouts.length > 0);
     const target = targets[dayType];
@@ -242,6 +248,7 @@
       '<button type="submit" class="secondary small">Salva peso di oggi</button></form>';
 
     view.innerHTML = '' +
+      backupReminder +
       '<div class="hero-card">' +
         '<div class="hero-row">' +
           '<div><p class="hero-date">' + esc(U.formatDateIT(today)) + '</p>' +
@@ -768,6 +775,8 @@
       a.download = 'fit-traker-backup-' + U.todayStr() + '.json';
       a.click();
       URL.revokeObjectURL(a.href);
+      await DB.put('settings', { key: 'lastBackupAt', value: U.todayStr() });
+      notify('Backup esportato.');
     });
 
     view.querySelector('#import-btn').addEventListener('click', function () {

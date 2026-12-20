@@ -195,6 +195,15 @@
     });
   }
 
+  function needsBackupReminder(lastBackupDateStr, todayStr, maxDays) {
+    if (!lastBackupDateStr) return true;
+    const a = new Date(lastBackupDateStr + 'T12:00:00');
+    const b = new Date(todayStr + 'T12:00:00');
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return true;
+    const diffDays = Math.round((b - a) / 86400000);
+    return diffDays >= (maxDays || 7);
+  }
+
   function lastNDates(n) {
     const out = [];
     const today = todayStr();
@@ -225,6 +234,7 @@
     macroKcal,
     weeklyBuckets,
     movingAverage,
+    needsBackupReminder,
     lastNDates,
   };
 });
