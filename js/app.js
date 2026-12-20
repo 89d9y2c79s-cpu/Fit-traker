@@ -81,6 +81,22 @@
     });
   }
 
+  function calorieRing(consumed, target) {
+    const pct = target > 0 ? Math.min(100, (consumed / target) * 100) : 0;
+    const over = target > 0 && consumed > target;
+    const stroke = over ? '#f87171' : 'url(#ringGradient)';
+    return '<div class="ring-hero">' +
+      '<svg viewBox="0 0 42 42" role="img" aria-label="Calorie consumate rispetto al target">' +
+      '<defs><linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#34d399"/><stop offset="100%" stop-color="#14b8a6"/></linearGradient></defs>' +
+      '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="rgba(148,163,184,0.15)" stroke-width="3.5"/>' +
+      '<circle cx="21" cy="21" r="15.9155" fill="none" stroke="' + stroke + '" stroke-width="3.5" stroke-linecap="round" ' +
+      'stroke-dasharray="' + pct.toFixed(2) + ' ' + (100 - pct).toFixed(2) + '" transform="rotate(-90 21 21)"/>' +
+      '</svg>' +
+      '<div class="ring-hero-center"><span class="ring-value">' + esc(consumed) + '</span>' +
+      '<span class="ring-unit">/ ' + esc(target) + ' kcal</span></div></div>';
+  }
+
   function workoutTitle(w) {
     if (w.category === 'sala_pesi') {
       return '<strong>' + esc(w.exercise) + '</strong> <span class="muted">· ' + esc(SUBTYPES[w.subtype] || 'Sala pesi') + '</span>';
@@ -214,8 +230,11 @@
       });
       const latest = weightEntries[weightEntries.length - 1];
       const delta = U.round1(latest.value - weightEntries[0].value);
+      const deltaClass = delta > 0 ? 'trend-up' : delta < 0 ? 'trend-down' : '';
+      const arrow = delta > 0 ? '▲' : delta < 0 ? '▼' : '■';
       weightHtml = '<div class="row between" style="margin-bottom:8px"><span class="big">' + esc(latest.value) + ' kg</span>' +
-        '<span class="muted">' + (delta > 0 ? '+' : '') + esc(delta) + ' kg dal ' + esc(U.formatDateIT(weightEntries[0].date)) + '</span></div>' +
+        '<span><span class="trend ' + deltaClass + '">' + arrow + ' ' + esc(Math.abs(delta)) + ' kg</span> ' +
+        '<span class="muted">dal ' + esc(U.formatDateIT(weightEntries[0].date)) + '</span></span></div>' +
         lineChart(points, 'Peso', avgPoints, 'Media mobile (4 pesate)');
     }
     weightHtml += '<form id="weight-form" class="row" style="margin-top:10px;gap:8px">' +
@@ -223,11 +242,14 @@
       '<button type="submit" class="secondary small">Salva peso di oggi</button></form>';
 
     view.innerHTML = '' +
-      '<h2>' + esc(U.formatDateIT(today)) + '</h2>' +
-      '<div class="card"><h3>Macronutrienti oggi · target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</h3>' +
+      '<div class="hero-card">' +
+        '<div class="hero-row">' +
+          '<div><p class="hero-date">' + esc(U.formatDateIT(today)) + '</p>' +
+          '<span class="pill">Target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</span></div>' +
+          calorieRing(totals.calories, target.calories) +
+        '</div>' +
         dayTypeSelectHtml(pref) +
-        '<div style="height:10px"></div>' +
-        macroBar('Calorie', totals.calories, target.calories, 'kcal') +
+        '<div style="height:12px"></div>' +
         macroBar('Proteine', totals.protein, target.protein, 'g') +
         macroBar('Carboidrati', totals.carbs, target.carbs, 'g') +
         macroBar('Grassi', totals.fat, target.fat, 'g') +
