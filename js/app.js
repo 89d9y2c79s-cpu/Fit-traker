@@ -146,8 +146,8 @@
     }).join('');
     return '<div class="row" style="align-items:center;gap:18px">' +
       '<svg viewBox="0 0 42 42" style="width:130px;flex-shrink:0" role="img" aria-label="Ripartizione calorie macro">' + arcs +
-      '<text x="21" y="20.5" text-anchor="middle" font-size="4.5" fill="#e2e8f0" font-weight="700">' + esc(totals.calories) + '</text>' +
-      '<text x="21" y="25.5" text-anchor="middle" font-size="3" fill="#94a3b8">kcal</text></svg>' +
+      '<text x="21" y="20.5" text-anchor="middle" font-size="4.5" class="c-value" font-weight="700">' + esc(totals.calories) + '</text>' +
+      '<text x="21" y="25.5" text-anchor="middle" font-size="3" class="c-label">kcal</text></svg>' +
       '<div style="flex:1">' + legend + '</div></div>';
   }
 
@@ -168,14 +168,14 @@
     const secondCoords = secondPoints ? secondPoints.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.value).toFixed(1); }).join(' ') : '';
     const dots = points.map(function (p, i) {
       return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.value).toFixed(1) + '" r="4" fill="#22c55e"></circle>' +
-        '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" fill="#94a3b8" font-size="11" text-anchor="middle">' + esc(p.label) + '</text>' +
-        '<text x="' + x(i).toFixed(1) + '" y="' + (y(p.value) - 9).toFixed(1) + '" fill="#e2e8f0" font-size="11" text-anchor="middle">' + esc(p.value) + '</text>';
+        '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" class="c-label" font-size="11" text-anchor="middle">' + esc(p.label) + '</text>' +
+        '<text x="' + x(i).toFixed(1) + '" y="' + (y(p.value) - 9).toFixed(1) + '" class="c-value" font-size="11" text-anchor="middle">' + esc(p.value) + '</text>';
     }).join('');
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(valueLabel) + '">' +
-      '<line x1="' + PL + '" y1="' + y(min) + '" x2="' + (W - PR) + '" y2="' + y(min) + '" stroke="#334155" stroke-width="1"/>' +
-      '<line x1="' + PL + '" y1="' + y(max) + '" x2="' + (W - PR) + '" y2="' + y(max) + '" stroke="#334155" stroke-width="1"/>' +
-      '<text x="4" y="' + (y(max) + 4) + '" fill="#94a3b8" font-size="11">' + esc(Math.round(max)) + '</text>' +
-      '<text x="4" y="' + (y(min) + 4) + '" fill="#94a3b8" font-size="11">' + esc(Math.round(min)) + '</text>' +
+      '<line x1="' + PL + '" y1="' + y(min) + '" x2="' + (W - PR) + '" y2="' + y(min) + '" class="c-axis" stroke-width="1"/>' +
+      '<line x1="' + PL + '" y1="' + y(max) + '" x2="' + (W - PR) + '" y2="' + y(max) + '" class="c-axis" stroke-width="1"/>' +
+      '<text x="4" y="' + (y(max) + 4) + '" class="c-label" font-size="11">' + esc(Math.round(max)) + '</text>' +
+      '<text x="4" y="' + (y(min) + 4) + '" class="c-label" font-size="11">' + esc(Math.round(min)) + '</text>' +
       '<polyline points="' + coords + '" fill="none" stroke="#22c55e" stroke-width="2"/>' +
       (secondCoords ? '<polyline points="' + secondCoords + '" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3"/>' : '') +
       (secondLabel ? '<text x="' + PL + '" y="12" font-size="11" fill="#22c55e">● ' + esc(valueLabel) + '</text>' +
@@ -194,15 +194,15 @@
       const x = PL + i * slot + slot * 0.15;
       const color = target && d.value > target ? '#ef4444' : '#22c55e';
       return '<rect x="' + x.toFixed(1) + '" y="' + (PT + innerH - h).toFixed(1) + '" width="' + (slot * 0.7).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + color + '"/>' +
-        '<text x="' + (x + slot * 0.35).toFixed(1) + '" y="' + (H - 10) + '" fill="#94a3b8" font-size="11" text-anchor="middle">' + esc(d.label) + '</text>';
+        '<text x="' + (x + slot * 0.35).toFixed(1) + '" y="' + (H - 10) + '" class="c-label" font-size="11" text-anchor="middle">' + esc(d.label) + '</text>';
     }).join('');
-    const targetLine = target ? '<line x1="' + PL + '" y1="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" x2="' + (W - PR) + '" y2="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" stroke="#e2e8f0" stroke-dasharray="5,4" stroke-width="1"/>' : '';
+    const targetLine = target ? '<line x1="' + PL + '" y1="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" x2="' + (W - PR) + '" y2="' + (PT + innerH - (target / max) * innerH).toFixed(1) + '" class="c-target" stroke-dasharray="5,4" stroke-width="1"/>' : '';
     return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(ariaLabel || 'Grafico a barre') + '">' + targetLine + bars + '</svg>';
   }
 
   async function renderOggi() {
     const today = U.todayStr();
-    const [meals, workouts, targets, pref, weightEntriesRaw, backupRow, allWorkoutsRaw] = await Promise.all([
+    const [meals, workouts, targets, pref, weightEntriesRaw, backupRow, allWorkoutsRaw, allMealsRaw] = await Promise.all([
       DB.getByIndex('meals', 'date', today),
       DB.getByIndex('workouts', 'date', today),
       loadTargets(),
@@ -210,6 +210,7 @@
       DB.getAll('weights'),
       DB.get('settings', 'lastBackupAt'),
       DB.getAll('workouts'),
+      DB.getAll('meals'),
     ]);
     const lastBackup = backupRow ? backupRow.value : null;
     const trainedDates = new Set(allWorkoutsRaw.map(function (w) { return w.date; }));
@@ -300,6 +301,49 @@
     }).join('') + '</div>' +
     '<div class="week-legend"><span><span class="legend-box"></span>Allenato</span>' +
     '<span><span class="legend-dot"></span>Target proteine centrato</span></div>';
+    const loadsByDate = {};
+    for (const w of allWorkoutsRaw) {
+      const wn = U.normalizeWorkout(w);
+      loadsByDate[wn.date] = (loadsByDate[wn.date] || 0) + U.dailyLoad(wn);
+    }
+    const acwrValue = U.acwr(loadsByDate, today);
+    const acwrState = U.acwrStatus(acwrValue);
+    const ACWR_LABELS = { insufficient: 'Dati insufficienti', low: 'Sotto carico', optimal: 'Ottimale', high: 'Attenzione', veryhigh: 'Alto rischio' };
+    const acwrHtml = '<div class="row between"><span class="big">' + (acwrValue === null ? '—' : esc(acwrValue)) + '</span>' +
+      '<span class="pill acwr-' + acwrState + '">' + ACWR_LABELS[acwrState] + '</span></div>' +
+      '<p class="muted" style="margin-top:8px">Rapporto carico ultimi 7 giorni / media 28 giorni (indice: kg sala pesi + minuti BJJ/corsa). Intervallo ottimale 0.8–1.3.</p>';
+
+    const mealsByDate = {};
+    for (const m of allMealsRaw) { (mealsByDate[m.date] = mealsByDate[m.date] || []).push(m); }
+    const workoutsByDate = {};
+    for (const w of allWorkoutsRaw) { (workoutsByDate[w.date] = workoutsByDate[w.date] || []).push(w); }
+    const levelByDate = {};
+    const allDates = new Set(Object.keys(mealsByDate).concat(Object.keys(workoutsByDate)));
+    allDates.forEach(function (ds) {
+      const dw = (workoutsByDate[ds] || []).map(U.normalizeWorkout);
+      const dt = U.resolveDayType(pref, dw.length > 0);
+      const tgt = targets[dt];
+      const totals = U.sumMeals(mealsByDate[ds] || []);
+      const trained = dw.length > 0;
+      const hit = tgt.protein > 0 && totals.protein >= tgt.protein;
+      levelByDate[ds] = (trained ? 1 : 0) + (hit ? 1 : 0);
+    });
+    const year = new Date().getFullYear();
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const daysInYear = isLeap ? 366 : 365;
+    const jan1 = new Date(year, 0, 1);
+    const leadEmpty = (jan1.getDay() + 6) % 7;
+    let heatmapCells = '';
+    for (let i = 0; i < leadEmpty; i++) heatmapCells += '<span class="hm-cell empty"></span>';
+    for (let i = 0; i < daysInYear; i++) {
+      const d = new Date(year, 0, 1 + i);
+      const ds = U.toDateStr(d);
+      const level = levelByDate[ds] || 0;
+      heatmapCells += '<span class="hm-cell l' + level + (ds === today ? ' today' : '') + '" title="' + ds + '"></span>';
+    }
+    const heatmapHtml = '<div class="heatmap-scroll"><div class="heatmap">' + heatmapCells + '</div></div>' +
+      '<div class="week-legend"><span>Meno</span><span class="hm-cell"></span><span class="hm-cell l1"></span><span class="hm-cell l2"></span><span>Più</span></div>';
+
     const weekStatsHtml = '<div class="stats-grid">' +
       statHtml(statTrainings, 'allenamenti') +
       statHtml(statVolume.toLocaleString('it-IT'), 'kg volume') +
@@ -328,6 +372,8 @@
       '</div>' +
       '<div class="card"><h3>Settimana</h3>' + weekCalendarHtml + '</div>' +
       '<div class="card"><h3>Questa settimana</h3>' + weekStatsHtml + '</div>' +
+      '<div class="card"><h3>Carico di allenamento (ACWR)</h3>' + acwrHtml + '</div>' +
+      '<div class="card"><h3>Costanza annuale</h3>' + heatmapHtml + '</div>' +
       '<div class="card"><h3>Ripartizione calorie dei macro</h3>' + macroDonutHtml(totals) + '</div>' +
       '<div class="card"><h3>Allenamento di oggi</h3>' + workoutHtml + '</div>' +
       '<div class="card"><h3>Peso corporeo</h3>' + weightHtml + '</div>' +
@@ -947,6 +993,11 @@
           '<button type="submit" style="margin-top:12px">Salva target</button>' +
         '</form>' +
       '</div>' +
+      '<div class="card"><h3>Aspetto</h3>' +
+        '<label>Tema</label><select id="theme-select">' +
+          '<option value="dark">Scuro</option><option value="light">Chiaro</option>' +
+        '</select>' +
+      '</div>' +
       '<div class="card"><h3>Backup dei dati</h3>' +
         '<p class="muted">I dati sono salvati solo su questo dispositivo. Esporta regolarmente un backup.</p>' +
         '<div class="row wrap" style="margin-top:8px">' +
@@ -980,6 +1031,13 @@
         },
       });
       notify('Target salvati.');
+    });
+
+    const themeSel = view.querySelector('#theme-select');
+    themeSel.value = localStorage.getItem('fit-traker-theme') || 'dark';
+    themeSel.addEventListener('change', function () {
+      localStorage.setItem('fit-traker-theme', themeSel.value);
+      document.documentElement.setAttribute('data-theme', themeSel.value);
     });
 
     view.querySelector('#export-btn').addEventListener('click', async function () {
