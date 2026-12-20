@@ -1,0 +1,88 @@
+'use strict';
+
+const assert = require('assert');
+const U = require('../js/utils.js');
+
+let failed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    console.log('ok - ' + name);
+  } catch (err) {
+    failed += 1;
+    console.error('FAIL - ' + name + ': ' + err.message);
+  }
+}
+
+test('sumMeals somma vuota da zero', function () {
+  assert.deepStrictEqual(U.sumMeals([]), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+});
+
+test('sumMeals somma e arrotonda le calorie', function () {
+  const t = U.sumMeals([
+    { calories: 500.4, protein: 30, carbs: 40.5, fat: 10, fiber: 5 },
+    { calories: 300.4, protein: 20, carbs: 25.5, fat: 8, fiber: 3 },
+  ]);
+  assert.strictEqual(t.calories, 801);
+  assert.strictEqual(t.protein, 50);
+  assert.strictEqual(t.carbs, 66);
+  assert.strictEqual(t.fat, 18);
+  assert.strictEqual(t.fiber, 8);
+});
+
+test('sumMeals tollera valori mancanti o non numerici', function () {
+  const t = U.sumMeals([{ calories: 'abc', protein: 10 }]);
+  assert.strictEqual(t.calories, 0);
+  assert.strictEqual(t.protein, 10);
+});
+
+test('workoutVolume calcola rep × peso', function () {
+  assert.strictEqual(U.workoutVolume({ sets: [{ reps: 10, weight: 60 }, { reps: 8, weight: 80 }] }), 1240);
+});
+
+test('workoutVolume con serie vuote da zero', function () {
+  assert.strictEqual(U.workoutVolume({ sets: [] }), 0);
+  assert.strictEqual(U.workoutVolume({}), 0);
+});
+
+test('workoutTotalReps somma le ripetizioni', function () {
+  assert.strictEqual(U.workoutTotalReps({ sets: [{ reps: 10 }, { reps: 8 }] }), 18);
+});
+
+test('maxWeight restituisce il peso massimo', function () {
+  assert.strictEqual(U.maxWeight({ sets: [{ reps: 10, weight: 60 }, { reps: 8, weight: 82.5 }] }), 82.5);
+});
+
+test('shiftDate gestisce il cambio mese e anno', function () {
+  assert.strictEqual(U.shiftDate('2026-12-20', -1), '2026-12-19');
+  assert.strictEqual(U.shiftDate('2026-01-01', -1), '2025-12-31');
+  assert.strictEqual(U.shiftDate('2026-12-31', 1), '2027-01-01');
+});
+
+test('todayStr ha formato YYYY-MM-DD', function () {
+  assert.match(U.todayStr(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('lastNDates restituisce n date che terminano oggi', function () {
+  const days = U.lastNDates(7);
+  assert.strictEqual(days.length, 7);
+  assert.strictEqual(days[6], U.todayStr());
+});
+
+test('normalizeTarget usa default per valori mancanti', function () {
+  const d = U.defaultTarget();
+  assert.deepStrictEqual(U.normalizeTarget(null), d);
+  const partial = U.normalizeTarget({ calories: 3000 });
+  assert.strictEqual(partial.calories, 3000);
+  assert.strictEqual(partial.protein, d.protein);
+});
+
+test('formatDateIT produce una stringa', function () {
+  assert.ok(U.formatDateIT('2026-12-20').length > 0);
+});
+
+if (failed) {
+  console.error(failed + ' test falliti');
+  process.exit(1);
+}
+console.log('Tutti i test passerati.');
