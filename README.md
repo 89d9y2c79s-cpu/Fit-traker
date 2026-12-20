@@ -8,6 +8,9 @@ Diario personale di **allenamenti** e **macronutrienti**, come Progress Web App 
 - **Peso corporeo**: registration del peso nella dashboard con grafico di andamento e media mobile (4 pesate), delta rispetto alla prima pesata.
 - **Calendario settimanale in home**: giorni colorati in base all'allenamento, pallino oro se il **target proteico** del giorno è centrato; tap su un giorno per aprire il diario di quella data. Card riepilogativa con allerne della settimana, volume, km di corsa, minuti BJJ, calorie medie vs target e **proteine medie vs target**.
 - **Record personali (PR)** per esercizio con banner nello storico e notifica quando batti il tuo massimo.
+- **Template allenamenti**: salva sessioni tipo di sala pesi e ri-applicale con un tap.
+- **Streak motivazionale** in dashboard e **confronto carboidrati** media giorni allenamento vs riposo (ciclizzazione).
+- **Export CSV** di pasti, allenamenti e pesate dalle Impostazioni, oltre al backup JSON.
 - **Backup**: export/import dei dati in JSON dalle Impostazioni (include pasti, alimenti, allenamenti, esercizi preferiti, pesate e target), con **promemoria automatico** in dashboard se passa più di 7 giorni dall'ultimo export.
 
 ## Installazione su iPhone

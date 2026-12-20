@@ -244,6 +244,28 @@ test('personalBest restituisce la sessione con il peso massimo', function () {
   assert.strictEqual(U.personalBest([]), null);
 });
 
+test('workoutStreak conta i giorni consecutivi allenati', function () {
+  const today = U.todayStr();
+  const yesterday = U.shiftDate(today, -1);
+  const twoDays = U.shiftDate(today, -2);
+  assert.strictEqual(U.workoutStreak(new Set([today, yesterday, twoDays]), today), 3);
+  assert.strictEqual(U.workoutStreak(new Set([yesterday, twoDays]), today), 2);
+  assert.strictEqual(U.workoutStreak(new Set([today]), today), 1);
+  assert.strictEqual(U.workoutStreak(new Set(), today), 0);
+  const gap = U.shiftDate(today, -3);
+  assert.strictEqual(U.workoutStreak(new Set([today, gap]), today), 1);
+});
+
+test('toCsv escaped virgole e virgolette', function () {
+  const csv = U.toCsv(['a', 'b'], [['1', 'x,y'], ['2', 'he said "hi"']]);
+  assert.strictEqual(csv, '"a","b"\r\n"1","x,y"\r\n"2","he said ""hi"""');
+});
+
+test('summarizeDay include i carboidrati', function () {
+  const s = U.summarizeDay([{ carbs: 300, protein: 200 }], [], { protein: 197 });
+  assert.strictEqual(s.carbs, 300);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });
