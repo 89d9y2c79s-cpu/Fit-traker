@@ -184,6 +184,17 @@
     return buckets;
   }
 
+  function movingAverage(entries, windowSize) {
+    const sorted = entries.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+    const w = Math.max(1, windowSize || 4);
+    return sorted.map(function (entry, i) {
+      const start = Math.max(0, i - w + 1);
+      const slice = sorted.slice(start, i + 1);
+      const avg = slice.reduce(function (s, e) { return s + num(e.value); }, 0) / slice.length;
+      return { date: entry.date, value: round1(avg) };
+    });
+  }
+
   function lastNDates(n) {
     const out = [];
     const today = todayStr();
@@ -213,6 +224,7 @@
     formatDuration,
     macroKcal,
     weeklyBuckets,
+    movingAverage,
     lastNDates,
   };
 });

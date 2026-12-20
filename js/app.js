@@ -127,10 +127,11 @@
       '<div style="flex:1">' + legend + '</div></div>';
   }
 
-  function lineChart(points, valueLabel) {
+  function lineChart(points, valueLabel, secondPoints, secondLabel) {
     if (!points.length) return '<p class="muted">Nessun dato disponibile.</p>';
     const W = 600, H = 220, PL = 44, PR = 12, PT = 16, PB = 34;
-    const values = points.map(function (p) { return p.value; });
+    const values = points.map(function (p) { return p.value; })
+      .concat(secondPoints ? secondPoints.map(function (p) { return p.value; }) : []);
     let min = Math.min.apply(null, values);
     let max = Math.max.apply(null, values);
     if (min === max) { min = Math.max(0, min - 1); max = max + 1; }
@@ -140,6 +141,7 @@
     function x(i) { return PL + (points.length === 1 ? innerW / 2 : (i / (points.length - 1)) * innerW); }
     function y(v) { return PT + innerH - ((v - min) / range) * innerH; }
     const coords = points.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.value).toFixed(1); }).join(' ');
+    const secondCoords = secondPoints ? secondPoints.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.value).toFixed(1); }).join(' ') : '';
     const dots = points.map(function (p, i) {
       return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.value).toFixed(1) + '" r="4" fill="#22c55e"></circle>' +
         '<text x="' + x(i).toFixed(1) + '" y="' + (H - 12) + '" fill="#94a3b8" font-size="11" text-anchor="middle">' + esc(p.label) + '</text>' +
@@ -150,7 +152,11 @@
       '<line x1="' + PL + '" y1="' + y(max) + '" x2="' + (W - PR) + '" y2="' + y(max) + '" stroke="#334155" stroke-width="1"/>' +
       '<text x="4" y="' + (y(max) + 4) + '" fill="#94a3b8" font-size="11">' + esc(Math.round(max)) + '</text>' +
       '<text x="4" y="' + (y(min) + 4) + '" fill="#94a3b8" font-size="11">' + esc(Math.round(min)) + '</text>' +
-      '<polyline points="' + coords + '" fill="none" stroke="#22c55e" stroke-width="2"/>' + dots + '</svg>';
+      '<polyline points="' + coords + '" fill="none" stroke="#22c55e" stroke-width="2"/>' +
+      (secondCoords ? '<polyline points="' + secondCoords + '" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="6,3"/>' : '') +
+      (secondLabel ? '<text x="' + PL + '" y="12" font-size="11" fill="#22c55e">● ' + esc(valueLabel) + '</text>' +
+        '<text x="' + (W - PR) + '" y="12" text-anchor="end" font-size="11" fill="#f59e0b">● ' + esc(secondLabel) + '</text>' : '') +
+      dots + '</svg>';
   }
 
   function barChart(days, target, ariaLabel) {
@@ -172,12 +178,14 @@
 
   async function renderOggi() {
     const today = U.todayStr();
-    const [meals, workouts, targets, pref] = await Promise.all([
+    const [meals, workouts, targets, pref, weightEntriesRaw] = await Promise.all([
       DB.getByIndex('meals', 'date', today),
       DB.getByIndex('workouts', 'date', today),
       loadTargets(),
       loadDayTypePref(),
+      DB.getAll('weights'),
     ]);
+    const weightEntries = weightEntriesRaw.sort(function (a, b) { return a.date.localeCompare(b.date); });
     const dayType = U.resolveDayType(pref, workouts.length > 0);
     const target = targets[dayType];
     const totals = U.sumMeals(meals);
@@ -196,6 +204,24 @@
       }).join('');
     }
 
+    let weightHtml = '';
+    if (weightEntries.length) {
+      const points = weightEntries.map(function (e) {
+        return { label: U.formatDateIT(e.date).split(' ').pop(), value: e.value };
+      });
+      const avgPoints = U.movingAverage(weightEntries, 4).map(function (e) {
+        return { label: U.formatDateIT(e.date).split(' ').pop(), value: e.value };
+      });
+      const latest = weightEntries[weightEntries.length - 1];
+      const delta = U.round1(latest.value - weightEntries[0].value);
+      weightHtml = '<div class="row between" style="margin-bottom:8px"><span class="big">' + esc(latest.value) + ' kg</span>' +
+        '<span class="muted">' + (delta > 0 ? '+' : '') + esc(delta) + ' kg dal ' + esc(U.formatDateIT(weightEntries[0].date)) + '</span></div>' +
+        lineChart(points, 'Peso', avgPoints, 'Media mobile (4 pesate)');
+    }
+    weightHtml += '<form id="weight-form" class="row" style="margin-top:10px;gap:8px">' +
+      '<input name="weight" type="number" min="30" max="300" step="0.1" required inputmode="decimal" placeholder="Peso in kg" style="max-width:150px">' +
+      '<button type="submit" class="secondary small">Salva peso di oggi</button></form>';
+
     view.innerHTML = '' +
       '<h2>' + esc(U.formatDateIT(today)) + '</h2>' +
       '<div class="card"><h3>Macronutrienti oggi · target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</h3>' +
@@ -208,10 +234,19 @@
       '</div>' +
       '<div class="card"><h3>Ripartizione calorie dei macro</h3>' + macroDonutHtml(totals) + '</div>' +
       '<div class="card"><h3>Allenamento di oggi</h3>' + workoutHtml + '</div>' +
+      '<div class="card"><h3>Peso corporeo</h3>' + weightHtml + '</div>' +
       '<div class="card"><h3>Calorie ultimi 7 giorni</h3>' + barChart(week, target.calories, 'Calorie ultimi 7 giorni') +
         '<p class="muted">Linea tratteggiata = target giornaliero.</p></div>' +
       '<div class="row wrap"><a href="#/cibo"><button>＋ Pasto</button></a> <a href="#/allenamento"><button class="secondary">＋ Allenamento</button></a></div>';
     bindDayTypeSelect();
+    view.querySelector('#weight-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const value = U.num(e.target.weight.value);
+      if (value <= 0) return;
+      await DB.put('weights', { id: 'w-' + today, date: today, value: value, createdAt: new Date().toISOString() });
+      renderOggi();
+      notify('Peso salvato.');
+    });
   }
 
   async function renderCibo() {
