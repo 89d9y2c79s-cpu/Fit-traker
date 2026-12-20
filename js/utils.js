@@ -215,6 +215,31 @@
     });
   }
 
+  function dailyLoad(w) {
+    let load = 0;
+    if (w.category === 'sala_pesi') load += workoutVolume(w);
+    if (w.category === 'bjj' || w.category === 'corsa') load += num(w.durationMin);
+    return Math.round(load);
+  }
+
+  function acwr(loadsByDate, todayStr) {
+    let acute = 0;
+    for (let i = 0; i < 7; i++) acute += num(loadsByDate[shiftDate(todayStr, -i)]);
+    let chronicSum = 0;
+    for (let i = 0; i < 28; i++) chronicSum += num(loadsByDate[shiftDate(todayStr, -i)]);
+    const chronicDaily = chronicSum / 28;
+    if (chronicDaily <= 0) return null;
+    return Math.round((acute / 7 / chronicDaily) * 100) / 100;
+  }
+
+  function acwrStatus(value) {
+    if (value === null || value === undefined) return 'insufficient';
+    if (value < 0.8) return 'low';
+    if (value <= 1.3) return 'optimal';
+    if (value <= 1.5) return 'high';
+    return 'veryhigh';
+  }
+
   function workoutStreak(trainedDates, todayStr) {
     const dates = new Set(trainedDates);
     const cursor = new Date(todayStr + 'T12:00:00');
@@ -318,6 +343,10 @@
     personalBest,
     workoutStreak,
     toCsv,
+    dailyLoad,
+    acwr,
+    acwrStatus,
+    toDateStr,
     lastNDates,
   };
 });

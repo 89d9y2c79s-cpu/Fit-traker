@@ -266,6 +266,30 @@ test('summarizeDay include i carboidrati', function () {
   assert.strictEqual(s.carbs, 300);
 });
 
+test('dailyLoad somma volume sala pesi e durata cardio', function () {
+  assert.strictEqual(U.dailyLoad({ category: 'sala_pesi', exercises: [{ name: 'A', sets: [{ reps: 10, weight: 100 }] }] }), 1000);
+  assert.strictEqual(U.dailyLoad({ category: 'bjj', durationMin: 90 }), 90);
+  assert.strictEqual(U.dailyLoad({ category: 'corsa', durationMin: 40 }), 40);
+});
+
+test('acwr calcola il rapporto acuto/cronico', function () {
+  const loads = {};
+  for (let i = 0; i < 28; i++) loads[U.shiftDate('2026-12-20', -i)] = 100;
+  assert.strictEqual(U.acwr(loads, '2026-12-20'), 1);
+  const onlyAcute = {};
+  for (let i = 0; i < 7; i++) onlyAcute[U.shiftDate('2026-12-20', -i)] = 700;
+  assert.strictEqual(U.acwr(onlyAcute, '2026-12-20'), 4);
+  assert.strictEqual(U.acwr({}, '2026-12-20'), null);
+});
+
+test('acwrStatus classifica i valori', function () {
+  assert.strictEqual(U.acwrStatus(null), 'insufficient');
+  assert.strictEqual(U.acwrStatus(0.5), 'low');
+  assert.strictEqual(U.acwrStatus(1.0), 'optimal');
+  assert.strictEqual(U.acwrStatus(1.4), 'high');
+  assert.strictEqual(U.acwrStatus(1.8), 'veryhigh');
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });
