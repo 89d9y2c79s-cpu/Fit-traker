@@ -266,7 +266,7 @@
       ]);
       const dayWorkouts = dayWorkoutsRaw.map(U.normalizeWorkout);
       const dt = U.resolveDayType(pref, dayWorkouts.length > 0);
-      const summary = U.summarizeDay(dayMeals, dayWorkouts, targets[dt].calories);
+      const summary = U.summarizeDay(dayMeals, dayWorkouts, targets[dt]);
       weekCells.push({
         date: d, trained: summary.trained, macroHit: summary.macroHit,
         isToday: d === today, calories: summary.calories, target: summary.targetCalories,
@@ -288,7 +288,7 @@
         '<span class="wd-num">' + d.getDate() + '</span></a>';
     }).join('') + '</div>' +
     '<div class="week-legend"><span><span class="legend-box"></span>Allenato</span>' +
-    '<span><span class="legend-dot"></span>Target calorico centrato</span></div>';
+    '<span><span class="legend-dot"></span>Target proteine centrato</span></div>';
     const weekStatsHtml = '<div class="stats-grid">' +
       statHtml(statTrainings, 'allenamenti') +
       statHtml(statVolume.toLocaleString('it-IT'), 'kg volume') +
