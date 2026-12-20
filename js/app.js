@@ -136,8 +136,12 @@
         '<button class="danger small" data-del-meal="' + esc(m.id) + '">✕</button></div>';
     }).join('') : '<p class="muted">Nessun pasto registrato in questa data.</p>';
 
-    const foodChips = foods.length ? foods.map(function (f) {
-      return '<span class="chip" data-food="' + esc(f.id) + '" role="button" tabindex="0">' + esc(f.name) + ' <span class="muted">✕</span></span>';
+    const foodItems = foods.length ? foods.map(function (f) {
+      const ref = f.mode === 'per100' ? 'valori per 100 g' : (f.grams ? f.grams + ' g' : 'valori pasto');
+      return '<div class="list-item"><div><strong>' + esc(f.name) + '</strong>' +
+        '<div class="muted">' + esc(f.calories) + ' kcal · P ' + esc(f.protein) + ' · C ' + esc(f.carbs) + ' · G ' + esc(f.fat) + ' (' + ref + ')</div></div>' +
+        '<div class="row"><button type="button" class="secondary small" data-use-food="' + esc(f.id) + '">Usa</button>' +
+        '<button type="button" class="danger small" data-del-food="' + esc(f.id) + '">✕</button></div></div>';
     }).join('') : '<p class="muted">Nessun alimento salvato. Salva un pasto con il flag "salva tra gli alimenti".</p>';
 
     view.innerHTML = '' +
@@ -159,21 +163,27 @@
         '<form id="meal-form">' +
           '<label>Nome alimento *</label><input name="name" required list="food-list" placeholder="Es. Petto di pollo">' +
           '<datalist id="food-list">' + foods.map(function (f) { return '<option value="' + esc(f.name) + '">'; }).join('') + '</datalist>' +
-          '<label>Quantità (grammi, facoltativo)</label><input name="grams" type="number" min="0" step="1" inputmode="numeric">' +
+          '<label>Come inserisci i valori?</label><select name="mode" id="meal-mode">' +
+            '<option value="per100">Valori etichetta per 100 g + quantità</option>' +
+            '<option value="total">Valori totali del pasto</option>' +
+          '</select>' +
+          '<label id="grams-label">Quantità mangiata (grammi)</label><input name="grams" type="number" min="0" step="1" inputmode="numeric">' +
+          '<p class="muted" id="mode-hint"></p>' +
           '<div class="grid-3">' +
-            '<div><label>Calorie (kcal)</label><input name="calories" type="number" min="0" step="1" required inputmode="numeric"></div>' +
-            '<div><label>Proteine (g)</label><input name="protein" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
-            '<div><label>Carbo (g)</label><input name="carbs" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
+            '<div><label data-macro-label="calories">Calorie</label><input name="calories" type="number" min="0" step="1" required inputmode="numeric"></div>' +
+            '<div><label data-macro-label="protein">Proteine</label><input name="protein" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
+            '<div><label data-macro-label="carbs">Carbo</label><input name="carbs" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
           '</div>' +
           '<div class="grid-3" style="margin-top:8px">' +
-            '<div><label>Grassi (g)</label><input name="fat" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
-            '<div><label>Fibre (g)</label><input name="fiber" type="number" min="0" step="0.1" inputmode="decimal"></div>' +
+            '<div><label data-macro-label="fat">Grassi</label><input name="fat" type="number" min="0" step="0.1" required inputmode="decimal"></div>' +
+            '<div><label data-macro-label="fiber">Fibre</label><input name="fiber" type="number" min="0" step="0.1" inputmode="decimal"></div>' +
           '</div>' +
+          '<p class="muted" id="meal-preview" style="margin-top:8px"></p>' +
           '<label class="row" style="margin-top:10px"><input type="checkbox" name="saveFood" style="width:auto;margin-right:8px"> Salva tra gli alimenti per riuso rapido</label>' +
           '<button type="submit" style="margin-top:12px">Aggiungi pasto</button>' +
         '</form>' +
       '</div>' +
-      '<div class="card"><h3>Alimenti salvati (tocca per compilare il form, ✕ per eliminare)</h3><div>' + foodChips + '</div></div>';
+      '<div class="card"><h3>Alimenti salvati</h3>' + foodItems + '</div>';
 
     view.querySelector('#food-date').addEventListener('change', function (e) {
       state.foodDate = e.target.value || U.todayStr();
@@ -191,12 +201,44 @@
         renderCibo();
       });
     });
-    view.querySelectorAll('[data-food]').forEach(function (chip) {
-      chip.addEventListener('click', function (e) {
-        const food = foods.find(function (f) { return f.id === chip.dataset.food; });
+    const form = view.querySelector('#meal-form');
+    const MACRO_UNITS = { calories: 'kcal', protein: 'g', carbs: 'g', fat: 'g', fiber: 'g' };
+    const MACRO_NAMES = { calories: 'Calorie', protein: 'Proteine', carbs: 'Carbo', fat: 'Grassi', fiber: 'Fibre' };
+
+    function refreshMealPreview() {
+      const preview = view.querySelector('#meal-preview');
+      if (form.mode.value !== 'per100') { preview.textContent = ''; return; }
+      const grams = U.num(form.grams.value);
+      if (grams <= 0) { preview.textContent = ''; return; }
+      const scaled = U.scalePer100({
+        calories: form.calories.value, protein: form.protein.value, carbs: form.carbs.value,
+        fat: form.fat.value, fiber: form.fiber.value,
+      }, grams);
+      preview.textContent = '= Pasto (' + grams + ' g): ' + scaled.calories + ' kcal · P ' + scaled.protein +
+        ' · C ' + scaled.carbs + ' · G ' + scaled.fat + ' · Fibre ' + scaled.fiber;
+    }
+
+    function refreshMealForm() {
+      const per100 = form.mode.value === 'per100';
+      form.querySelectorAll('[data-macro-label]').forEach(function (label) {
+        const key = label.dataset.macroLabel;
+        label.textContent = MACRO_NAMES[key] + ' (' + MACRO_UNITS[key] + (per100 ? ' / 100 g' : '') + ')';
+      });
+      view.querySelector('#mode-hint').textContent = per100
+        ? 'Inserisci i valori dell\'etichetta (per 100 g) e i grammi mangiati: i macro del pasto saranno calcolati automaticamente.'
+        : 'Inserisci direttamente i macro totali del pasto. La quantità in grammi è facoltativa.';
+      refreshMealPreview();
+    }
+
+    form.mode.addEventListener('change', refreshMealForm);
+    form.addEventListener('input', refreshMealPreview);
+    refreshMealForm();
+
+    view.querySelectorAll('[data-use-food]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const food = foods.find(function (f) { return f.id === btn.dataset.useFood; });
         if (!food) return;
-        if (e.target.textContent.indexOf('✕') !== -1 && e.target.tagName === 'SPAN' && e.detail === 0) return;
-        const form = view.querySelector('#meal-form');
+        form.mode.value = food.mode === 'per100' ? 'per100' : 'total';
         form.name.value = food.name;
         form.grams.value = food.grams || '';
         form.calories.value = food.calories;
@@ -204,16 +246,13 @@
         form.carbs.value = food.carbs;
         form.fat.value = food.fat;
         form.fiber.value = food.fiber || '';
+        refreshMealForm();
         form.scrollIntoView({ behavior: 'smooth' });
       });
     });
-    view.querySelectorAll('.chip').forEach(function (chip) {
-      chip.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    });
-    view.querySelectorAll('.chip .muted').forEach(function (x) { x.style.cursor = 'pointer'; });
-    view.querySelectorAll('.chip').forEach(function (chip) {
-      chip.addEventListener('dblclick', async function () {
-        const food = foods.find(function (f) { return f.id === chip.dataset.food; });
+    view.querySelectorAll('[data-del-food]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const food = foods.find(function (f) { return f.id === btn.dataset.delFood; });
         if (food && confirm('Eliminare "' + food.name + '" dagli alimenti salvati?')) {
           await DB.del('foods', food.id);
           renderCibo();
@@ -224,24 +263,32 @@
     view.querySelector('#meal-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const form = e.target;
+      const per100 = form.mode.value === 'per100';
+      const grams = U.num(form.grams.value);
+      if (per100 && grams <= 0) { notify('Inserisci i grammi mangiati per il calcolo automatico.', 'error'); return; }
+      const raw = {
+        calories: U.num(form.calories.value), protein: U.num(form.protein.value), carbs: U.num(form.carbs.value),
+        fat: U.num(form.fat.value), fiber: U.num(form.fiber.value),
+      };
+      const macros = per100 ? U.scalePer100(raw, grams) : raw;
       const meal = {
         id: DB.uid(),
         date: state.foodDate,
         name: form.name.value.trim(),
-        grams: U.num(form.grams.value),
-        calories: U.num(form.calories.value),
-        protein: U.num(form.protein.value),
-        carbs: U.num(form.carbs.value),
-        fat: U.num(form.fat.value),
-        fiber: U.num(form.fiber.value),
+        grams: grams,
+        calories: macros.calories,
+        protein: macros.protein,
+        carbs: macros.carbs,
+        fat: macros.fat,
+        fiber: macros.fiber,
         createdAt: new Date().toISOString(),
       };
       if (!meal.name) return;
       await DB.put('meals', meal);
       if (form.saveFood.checked) {
         await DB.put('foods', {
-          id: DB.uid(), name: meal.name, grams: meal.grams, calories: meal.calories,
-          protein: meal.protein, carbs: meal.carbs, fat: meal.fat, fiber: meal.fiber,
+          id: DB.uid(), name: meal.name, mode: per100 ? 'per100' : 'total', grams: grams,
+          calories: raw.calories, protein: raw.protein, carbs: raw.carbs, fat: raw.fat, fiber: raw.fiber,
         });
       }
       renderCibo();
