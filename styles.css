@@ -228,6 +228,14 @@ th { color: var(--text-dim); font-weight: 600; font-size: 0.75rem; text-transfor
 
 .set-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 10px; align-items: end; }
 
+.exercise-block {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  background: rgba(7, 11, 20, 0.35);
+}
+
 .chart { width: 100%; height: auto; background: rgba(7, 11, 20, 0.4); border: 1px solid var(--border); border-radius: 14px; padding: 6px; }
 
 .notice { padding: 12px 14px; border-radius: 12px; background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.3); margin: 10px 0; font-size: 0.9rem; }

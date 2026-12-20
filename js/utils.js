@@ -56,23 +56,43 @@
     return totals;
   }
 
+  function workoutItems(w) {
+    if (w && Array.isArray(w.exercises) && w.exercises.length) return w.exercises;
+    if (w && (w.exercise || (w.sets && w.sets.length))) {
+      return [{ name: w.exercise || '', sets: w.sets || [] }];
+    }
+    return [];
+  }
+
+  function setsVolume(sets) {
+    let v = 0;
+    for (const s of sets || []) v += num(s.reps) * num(s.weight);
+    return Math.round(v);
+  }
+
+  function setsMaxWeight(sets) {
+    let m = 0;
+    for (const s of sets || []) m = Math.max(m, num(s.weight));
+    return m;
+  }
+
   function workoutVolume(w) {
     let v = 0;
-    for (const s of w.sets || []) {
-      v += num(s.reps) * num(s.weight);
-    }
-    return Math.round(v);
+    for (const it of workoutItems(w)) v += setsVolume(it.sets);
+    return v;
   }
 
   function workoutTotalReps(w) {
     let r = 0;
-    for (const s of w.sets || []) r += num(s.reps);
+    for (const it of workoutItems(w)) {
+      for (const s of it.sets || []) r += num(s.reps);
+    }
     return r;
   }
 
   function maxWeight(w) {
     let m = 0;
-    for (const s of w.sets || []) m = Math.max(m, num(s.weight));
+    for (const it of workoutItems(w)) m = Math.max(m, setsMaxWeight(it.sets));
     return m;
   }
 
@@ -219,6 +239,9 @@
     num,
     round1,
     sumMeals,
+    workoutItems,
+    setsVolume,
+    setsMaxWeight,
     workoutVolume,
     workoutTotalReps,
     maxWeight,
