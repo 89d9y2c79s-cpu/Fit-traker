@@ -215,6 +215,14 @@
     });
   }
 
+  function personalBest(sessions) {
+    let best = null;
+    for (const s of sessions || []) {
+      if (!best || num(s.maxWeight) > num(best.maxWeight)) best = s;
+    }
+    return best;
+  }
+
   function currentWeekDates() {
     const today = new Date();
     const dow = (today.getDay() + 6) % 7;
@@ -285,6 +293,7 @@
     needsBackupReminder,
     currentWeekDates,
     summarizeDay,
+    personalBest,
     lastNDates,
   };
 });

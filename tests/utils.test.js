@@ -233,6 +233,17 @@ test('summarizeDay: proteine sotto target o target zero', function () {
   assert.strictEqual(U.summarizeDay([], [], { calories: 2850, protein: 197 }).trained, false);
 });
 
+test('personalBest restituisce la sessione con il peso massimo', function () {
+  const best = U.personalBest([
+    { date: '2026-12-01', maxWeight: 80 },
+    { date: '2026-12-08', maxWeight: 100 },
+    { date: '2026-12-15', maxWeight: 90 },
+  ]);
+  assert.strictEqual(best.maxWeight, 100);
+  assert.strictEqual(best.date, '2026-12-08');
+  assert.strictEqual(U.personalBest([]), null);
+});
+
 test('formatDateIT produce una stringa', function () {
   assert.ok(U.formatDateIT('2026-12-20').length > 0);
 });

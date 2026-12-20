@@ -280,6 +280,18 @@ th { color: var(--text-dim); font-weight: 600; font-size: 0.75rem; text-transfor
 .legend-box { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: rgba(52, 211, 153, 0.5); margin-right: 5px; }
 .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #fbbf24; margin-right: 5px; }
 
+.pr-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(251, 191, 36, 0.05));
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  margin-bottom: 12px;
+}
+.pr-banner strong { color: #fbbf24; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; }
 .stat { background: rgba(7, 11, 20, 0.4); border: 1px solid var(--border); border-radius: 14px; padding: 12px 8px; text-align: center; }
 .stat-value { display: block; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
