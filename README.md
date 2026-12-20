@@ -3,7 +3,7 @@
 Diario personale di **allenamenti** e **macronutrienti**, come Progress Web App installabile.
 
 - **100% offline e privato**: i dati sono salvati solo sul dispositivo (IndexedDB). Nessun server, nessun account, nessun tracciamento.
-- **Cibo**: registro pasti con calorie, proteine, carboidrati, grassi e fibre; **calcolo automatico dei macro da valori etichetta per 100 g × grammi mangiati**, con anteprima in tempo reale; alimenti salvati per riuso rapido; target giornalieri custom con barre di progresso e grafico delle calorie degli ultimi 7 giorni.
+- **Cibo**: registro pasti con calorie, proteine, carboidrati, grassi e fibre; **calcolo automatico dei macro da valori etichetta per 100 g × grammi mangiati**, con anteprima in tempo reale; alimenti salvati per riuso rapido; **due target giornalieri (giorno allenamento / giorno riposo)** con selezione automatica in base agli allenamenti registrati e toggle manuale; barre di progresso e grafico delle calorie degli ultimi 7 giorni.
 - **Allenamento**: scheda con esercizio, serie (rep × peso), RPE e note; storico per esercizio con tabella delle sessioni, peso massimo, volume (tonnellaggio) e grafico di andamento.
 - **Backup**: export/import dei dati in JSON dalle Impostazioni.
 

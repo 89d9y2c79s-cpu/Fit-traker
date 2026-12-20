@@ -36,6 +36,42 @@
       '<div class="bar' + (over ? ' over' : '') + '"><div style="width:' + pct + '%"></div></div>';
   }
 
+  async function loadTargets() {
+    const raw = await DB.getTargets();
+    if (raw) return U.normalizeTargets(raw);
+    const legacy = await DB.get('settings', 'dailyTarget');
+    if (legacy && legacy.value) {
+      return U.normalizeTargets({ allenamento: legacy.value, riposo: legacy.value });
+    }
+    return U.normalizeTargets(null);
+  }
+
+  async function loadDayTypePref() {
+    const row = await DB.get('settings', 'dayTypePref');
+    return row && row.value ? row.value : 'auto';
+  }
+
+  function dayTypeSelectHtml(pref) {
+    const opts = [
+      ['auto', 'Auto (in base all’allenamento)'],
+      ['allenamento', 'Giorno allenamento'],
+      ['riposo', 'Giorno riposo'],
+    ];
+    return '<select id="day-type-pref" style="max-width:230px">' + opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (pref === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('') + '</select>';
+  }
+
+  function bindDayTypeSelect() {
+    const sel = view.querySelector('#day-type-pref');
+    if (!sel) return;
+    sel.addEventListener('change', async function () {
+      await DB.put('settings', { key: 'dayTypePref', value: sel.value });
+      const name = location.hash.replace('#/', '') || 'oggi';
+      if (routes[name]) routes[name]();
+    });
+  }
+
   function lineChart(points, valueLabel) {
     if (!points.length) return '<p class="muted">Nessun dato disponibile.</p>';
     const W = 600, H = 220, PL = 44, PR = 12, PT = 16, PB = 34;
@@ -81,12 +117,14 @@
 
   async function renderOggi() {
     const today = U.todayStr();
-    const [meals, workouts, targetRaw] = await Promise.all([
+    const [meals, workouts, targets, pref] = await Promise.all([
       DB.getByIndex('meals', 'date', today),
       DB.getByIndex('workouts', 'date', today),
-      DB.getTarget(),
+      loadTargets(),
+      loadDayTypePref(),
     ]);
-    const target = U.normalizeTarget(targetRaw);
+    const dayType = U.resolveDayType(pref, workouts.length > 0);
+    const target = targets[dayType];
     const totals = U.sumMeals(meals);
 
     const dates = U.lastNDates(7);
@@ -106,7 +144,9 @@
 
     view.innerHTML = '' +
       '<h2>' + esc(U.formatDateIT(today)) + '</h2>' +
-      '<div class="card"><h3>Macronutrienti oggi</h3>' +
+      '<div class="card"><h3>Macronutrienti oggi · target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</h3>' +
+        dayTypeSelectHtml(pref) +
+        '<div style="height:10px"></div>' +
         macroBar('Calorie', totals.calories, target.calories, 'kcal') +
         macroBar('Proteine', totals.protein, target.protein, 'g') +
         macroBar('Carboidrati', totals.carbs, target.carbs, 'g') +
@@ -116,16 +156,20 @@
       '<div class="card"><h3>Calorie ultimi 7 giorni</h3>' + barChart7(week, target.calories) +
         '<p class="muted">Linea tratteggiata = target giornaliero.</p></div>' +
       '<div class="row wrap"><a href="#/cibo"><button>＋ Pasto</button></a> <a href="#/allenamento"><button class="secondary">＋ Allenamento</button></a></div>';
+    bindDayTypeSelect();
   }
 
   async function renderCibo() {
     const date = state.foodDate;
-    const [meals, foods, targetRaw] = await Promise.all([
+    const [meals, foods, targets, pref, dayWorkouts] = await Promise.all([
       DB.getByIndex('meals', 'date', date),
       DB.getAll('foods'),
-      DB.getTarget(),
+      loadTargets(),
+      loadDayTypePref(),
+      DB.getByIndex('workouts', 'date', date),
     ]);
-    const target = U.normalizeTarget(targetRaw);
+    const dayType = U.resolveDayType(pref, dayWorkouts.length > 0);
+    const target = targets[dayType];
     const totals = U.sumMeals(meals);
     foods.sort(function (a, b) { return a.name.localeCompare(b.name); });
 
@@ -151,7 +195,9 @@
         '<input type="date" id="food-date" value="' + esc(date) + '" style="max-width:180px">' +
         '<button class="secondary small" data-date-shift="1">→</button>' +
       '</div>' +
-      '<div class="card"><h3>Totali della giornata</h3>' +
+      '<div class="card"><h3>Totali della giornata · target ' + (dayType === 'allenamento' ? 'Allenamento' : 'Riposo') + '</h3>' +
+        dayTypeSelectHtml(pref) +
+        '<div style="height:10px"></div>' +
         macroBar('Calorie', totals.calories, target.calories, 'kcal') +
         macroBar('Proteine', totals.protein, target.protein, 'g') +
         macroBar('Carboidrati', totals.carbs, target.carbs, 'g') +
@@ -294,6 +340,7 @@
       renderCibo();
       notify('Pasto aggiunto.');
     });
+    bindDayTypeSelect();
   }
 
   function setsEditorHtml(count) {
@@ -308,7 +355,7 @@
   }
 
   async function renderAllenamento() {
-    const [workouts, targetRaw] = await Promise.all([DB.getAll('workouts'), DB.getTarget()]);
+    const workouts = await DB.getAll('workouts');
     workouts.sort(function (a, b) { return (b.date + b.createdAt).localeCompare(a.date + a.createdAt); });
     const exercises = Array.from(new Set(workouts.map(function (w) { return w.exercise; }))).sort();
     if (!state.historyExercise && exercises.length) state.historyExercise = exercises[0];
@@ -410,17 +457,24 @@
   }
 
   async function renderImpostazioni() {
-    const target = U.normalizeTarget(await DB.getTarget());
+    const targets = await loadTargets();
+    function targetFields(prefix, t) {
+      return '<div class="grid-3">' +
+        '<div><label>Calorie (kcal)</label><input name="' + prefix + '_calories" type="number" min="0" step="1" value="' + esc(t.calories) + '"></div>' +
+        '<div><label>Proteine (g)</label><input name="' + prefix + '_protein" type="number" min="0" step="1" value="' + esc(t.protein) + '"></div>' +
+        '<div><label>Carbo (g)</label><input name="' + prefix + '_carbs" type="number" min="0" step="1" value="' + esc(t.carbs) + '"></div>' +
+        '<div><label>Grassi (g)</label><input name="' + prefix + '_fat" type="number" min="0" step="1" value="' + esc(t.fat) + '"></div>' +
+        '<div><label>Fibre (g)</label><input name="' + prefix + '_fiber" type="number" min="0" step="1" value="' + esc(t.fiber) + '"></div>' +
+        '</div>';
+    }
     view.innerHTML = '' +
       '<h2>Impostazioni</h2>' +
       '<div class="card"><h3>Target nutrizionali giornalieri</h3>' +
-        '<form id="target-form"><div class="grid-3">' +
-          '<div><label>Calorie (kcal)</label><input name="calories" type="number" min="0" step="1" value="' + esc(target.calories) + '"></div>' +
-          '<div><label>Proteine (g)</label><input name="protein" type="number" min="0" step="1" value="' + esc(target.protein) + '"></div>' +
-          '<div><label>Carbo (g)</label><input name="carbs" type="number" min="0" step="1" value="' + esc(target.carbs) + '"></div>' +
-          '<div><label>Grassi (g)</label><input name="fat" type="number" min="0" step="1" value="' + esc(target.fat) + '"></div>' +
-          '<div><label>Fibre (g)</label><input name="fiber" type="number" min="0" step="1" value="' + esc(target.fiber) + '"></div>' +
-        '</div><button type="submit" style="margin-top:12px">Salva target</button></form>' +
+        '<form id="target-form">' +
+          '<p class="muted">Giorno allenamento</p>' + targetFields('allen', targets.allenamento) +
+          '<p class="muted" style="margin-top:12px">Giorno riposo</p>' + targetFields('rip', targets.riposo) +
+          '<button type="submit" style="margin-top:12px">Salva target</button>' +
+        '</form>' +
       '</div>' +
       '<div class="card"><h3>Backup dei dati</h3>' +
         '<p class="muted">I dati sono salvati solo su questo dispositivo. Esporta regolarmente un backup.</p>' +
@@ -438,9 +492,15 @@
     view.querySelector('#target-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const f = e.target;
-      await DB.saveTarget({
-        calories: U.num(f.calories.value), protein: U.num(f.protein.value), carbs: U.num(f.carbs.value),
-        fat: U.num(f.fat.value), fiber: U.num(f.fiber.value),
+      await DB.saveTargets({
+        allenamento: {
+          calories: U.num(f.allen_calories.value), protein: U.num(f.allen_protein.value), carbs: U.num(f.allen_carbs.value),
+          fat: U.num(f.allen_fat.value), fiber: U.num(f.allen_fiber.value),
+        },
+        riposo: {
+          calories: U.num(f.rip_calories.value), protein: U.num(f.rip_protein.value), carbs: U.num(f.rip_carbs.value),
+          fat: U.num(f.rip_fat.value), fiber: U.num(f.rip_fiber.value),
+        },
       });
       notify('Target salvati.');
     });

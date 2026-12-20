@@ -90,13 +90,13 @@
     return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
   }
 
-  async function getTarget() {
-    const row = await get('settings', 'dailyTarget');
+  async function getTargets() {
+    const row = await get('settings', 'targets');
     return row ? row.value : null;
   }
 
-  async function saveTarget(target) {
-    await put('settings', { key: 'dailyTarget', value: target });
+  async function saveTargets(targets) {
+    await put('settings', { key: 'targets', value: targets });
   }
 
   function get(storeName, key) {
@@ -106,20 +106,22 @@
   }
 
   async function exportAll() {
-    const [meals, foods, workouts, target] = await Promise.all([
+    const [meals, foods, workouts, targets, prefRow] = await Promise.all([
       getAll('meals'),
       getAll('foods'),
       getAll('workouts'),
-      getTarget(),
+      getTargets(),
+      get('settings', 'dayTypePref'),
     ]);
     return {
       app: 'fit-traker',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       meals: meals,
       foods: foods,
       workouts: workouts,
-      dailyTarget: target,
+      targets: targets,
+      dayTypePref: prefRow ? prefRow.value : 'auto',
     };
   }
 
@@ -131,7 +133,12 @@
     for (const m of data.meals || []) await put('meals', m);
     for (const f of data.foods || []) await put('foods', f);
     for (const w of data.workouts || []) await put('workouts', w);
-    if (data.dailyTarget) await saveTarget(data.dailyTarget);
+    if (data.targets) {
+      await saveTargets(data.targets);
+    } else if (data.dailyTarget) {
+      await saveTargets({ allenamento: data.dailyTarget, riposo: data.dailyTarget });
+    }
+    if (data.dayTypePref) await put('settings', { key: 'dayTypePref', value: data.dayTypePref });
   }
 
   root.FitDB = {
@@ -141,8 +148,8 @@
     put: put,
     del: del,
     uid: uid,
-    getTarget: getTarget,
-    saveTarget: saveTarget,
+    getTargets: getTargets,
+    saveTargets: saveTargets,
     exportAll: exportAll,
     importAll: importAll,
   };

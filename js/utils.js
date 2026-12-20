@@ -87,20 +87,36 @@
     };
   }
 
-  function defaultTarget() {
-    return { calories: 2500, protein: 160, carbs: 250, fat: 70, fiber: 30 };
+  function defaultTargets() {
+    return {
+      allenamento: { calories: 2850, protein: 197, carbs: 302, fat: 92, fiber: 30 },
+      riposo: { calories: 2435, protein: 188, carbs: 209, fat: 93, fiber: 30 },
+    };
   }
 
-  function normalizeTarget(t) {
-    const d = defaultTarget();
-    if (!t || typeof t !== 'object') return d;
+  function normalizeTarget(t, base) {
+    if (!t || typeof t !== 'object') return Object.assign({}, base);
     return {
-      calories: num(t.calories) || d.calories,
-      protein: num(t.protein) || d.protein,
-      carbs: num(t.carbs) || d.carbs,
-      fat: num(t.fat) || d.fat,
-      fiber: num(t.fiber) || d.fiber,
+      calories: num(t.calories) || base.calories,
+      protein: num(t.protein) || base.protein,
+      carbs: num(t.carbs) || base.carbs,
+      fat: num(t.fat) || base.fat,
+      fiber: num(t.fiber) || base.fiber,
     };
+  }
+
+  function normalizeTargets(t) {
+    const d = defaultTargets();
+    const src = t && typeof t === 'object' ? t : {};
+    return {
+      allenamento: normalizeTarget(src.allenamento, d.allenamento),
+      riposo: normalizeTarget(src.riposo, d.riposo),
+    };
+  }
+
+  function resolveDayType(pref, hasWorkout) {
+    if (pref === 'allenamento' || pref === 'riposo') return pref;
+    return hasWorkout ? 'allenamento' : 'riposo';
   }
 
   function lastNDates(n) {
@@ -122,8 +138,10 @@
     workoutTotalReps,
     maxWeight,
     scalePer100,
-    defaultTarget,
+    defaultTargets,
     normalizeTarget,
+    normalizeTargets,
+    resolveDayType,
     lastNDates,
   };
 });

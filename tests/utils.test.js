@@ -69,12 +69,26 @@ test('lastNDates restituisce n date che terminano oggi', function () {
   assert.strictEqual(days[6], U.todayStr());
 });
 
-test('normalizeTarget usa default per valori mancanti', function () {
-  const d = U.defaultTarget();
-  assert.deepStrictEqual(U.normalizeTarget(null), d);
-  const partial = U.normalizeTarget({ calories: 3000 });
-  assert.strictEqual(partial.calories, 3000);
-  assert.strictEqual(partial.protein, d.protein);
+test('defaultTargets contiene i target del piano Allenamento e Riposo', function () {
+  const d = U.defaultTargets();
+  assert.deepStrictEqual(d.allenamento, { calories: 2850, protein: 197, carbs: 302, fat: 92, fiber: 30 });
+  assert.deepStrictEqual(d.riposo, { calories: 2435, protein: 188, carbs: 209, fat: 93, fiber: 30 });
+});
+
+test('normalizeTargets usa i default per valori mancanti', function () {
+  const d = U.defaultTargets();
+  assert.deepStrictEqual(U.normalizeTargets(null), d);
+  const partial = U.normalizeTargets({ allenamento: { calories: 3000 } });
+  assert.strictEqual(partial.allenamento.calories, 3000);
+  assert.strictEqual(partial.allenamento.protein, d.allenamento.protein);
+  assert.deepStrictEqual(partial.riposo, d.riposo);
+});
+
+test('resolveDayType: auto dipende dagli allenamenti del giorno', function () {
+  assert.strictEqual(U.resolveDayType('auto', true), 'allenamento');
+  assert.strictEqual(U.resolveDayType('auto', false), 'riposo');
+  assert.strictEqual(U.resolveDayType('riposo', true), 'riposo');
+  assert.strictEqual(U.resolveDayType('allenamento', false), 'allenamento');
 });
 
 test('scalePer100 scala i macro in base ai grammi', function () {
